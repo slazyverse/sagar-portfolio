@@ -12,7 +12,7 @@
 ![three.js r187](https://img.shields.io/badge/three.js-r187-000?logo=threedotjs)
 ![WebGL 2](https://img.shields.io/badge/WebGL-2-990000?logo=webgl)
 ![Vite 8](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
-[![Code: MIT](https://img.shields.io/badge/code-MIT-2b8a3e)](LICENSE) [![Art: CC BY-NC 4.0](https://img.shields.io/badge/art-CC%20BY--NC%204.0-ef8f00)](LICENSES.md)
+![Licence](https://img.shields.io/badge/licence-all%20rights%20reserved-555)
 
 <img src="docs/media/trench.gif" alt="The trench: a glass DNA ring turns right to left as you scroll, carrying frosted project cards to the front." width="100%">
 
@@ -143,15 +143,13 @@ Every push to `main` is built by GitHub Actions and deployed to Vercel.
 
 ## Licence
 
-Three kinds of material, three licences. [LICENSES.md](LICENSES.md) says which file is which.
+**All rights reserved.** This code is published so you can see how it's made, not so it can be reused.
 
-| | Licence | You may |
-|---|---|---|
-| **Code** | [MIT](LICENSE) | Use, change and share it, even commercially, keeping the copyright line and licence text. |
-| **Art and media** (models, lightmaps, renders, project loops) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | Share and adapt them with credit, non-commercially. |
-| **Personal material** (my photos, video and written content) | All rights reserved | Not use them. |
+- ✅ Read it, learn from it, link to it, and quote a few lines with credit.
+- ❌ Copying it, remaking it, deploying it, using it as a template, or using it to train AI is not allowed without written permission.
+- ❌ My name, face, video, the Slazyverse name and the S logo are never licensed.
 
-The names Sagar Tailor and Slazyverse Studio and the S logo aren't licensed by any of these. If you build on the code, make it your own. Third-party credits are in [NOTICE.md](NOTICE.md).
+Full terms are in [LICENSE](LICENSE), and third-party credits are in [NOTICE.md](NOTICE.md). To ask about using something, email **sagar885402@gmail.com**. Asking is welcome.
 
 ## Me
 

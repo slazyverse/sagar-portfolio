@@ -1,21 +1,95 @@
-MIT License
+Sagar Tailor Portfolio License
+Source-available, all rights reserved. Version 1.0, December 2026.
 
-Copyright (c) 2026 Sagar Tailor (Slazyverse Studio)
+Copyright (c) 2026 Sagar Tailor (Slazyverse Studio). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This repository holds the source code, shaders, 3D models, baked lighting,
+renders, videos, images, text and design of the website published at
+https://dive-into-sagar.vercel.app (together, "the Work").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The Work is published so that people can see how it is made. It is NOT open
+source. No licence is granted except the narrow permissions in section 1.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+
+1. WHAT YOU MAY DO
+
+   a) View the Work on GitHub and visit the website.
+
+   b) Read the source code to learn from it, and talk about it: describe it,
+      review it, link to it, and quote short excerpts (a few lines, not whole
+      files, shaders or scenes) for commentary, criticism or teaching, with the
+      credit "Sagar Tailor (Slazyverse Studio)" and a link to this repository.
+
+   c) Fork the repository on GitHub, but only to the extent GitHub's Terms of
+      Service require. A fork grants no right to use the Work outside GitHub,
+      and no right listed in section 2.
+
+
+2. WHAT YOU MAY NOT DO WITHOUT PRIOR WRITTEN PERMISSION
+
+   a) Copy or reproduce the Work, or any substantial part of it, for use
+      anywhere else.
+
+   b) Modify, adapt, translate or build on the Work, or make derivative works,
+      including remakes or clones that reproduce its code, shaders, scenes,
+      structure, interactions, visual design or assets.
+
+   c) Host, deploy, publish, distribute, sublicense, sell, rent or otherwise
+      make the Work available, in whole or in part, including as your own
+      portfolio, a template, a theme, a starter kit or a course.
+
+   d) Use the Work, or any part of it, for any commercial purpose.
+
+   e) Use the Work, or any part of it, to train, fine-tune, evaluate or prompt
+      machine-learning or AI systems, or include it in any dataset.
+
+   f) Remove or change copyright notices, credits or this licence.
+
+
+3. PERSONAL MATERIAL, NAMES AND MARKS
+
+   The following are never licensed under any circumstances without explicit
+   written consent, even where section 1 applies:
+
+   - the name, likeness, photographs, video, voice, biography and CV details
+     of Sagar Tailor;
+   - the names "Slazyverse" and "Slazyverse Studio", and the S logo, which are
+     used as trademarks of Sagar Tailor.
+
+   These are protected by copyright and by personality, publicity and
+   trademark rights in addition to this licence.
+
+
+4. THIRD-PARTY MATERIAL
+
+   Third-party material is listed in NOTICE.md and stays under its own
+   licence. This licence does not limit any right you have in that material
+   under its own terms. Software packages installed through npm are not part
+   of the Work and are not included in this repository.
+
+
+5. ASKING FOR PERMISSION
+
+   To ask for any use not allowed in section 1, email sagar885402@gmail.com.
+   Permission counts only if given in writing (email is enough) and only for
+   the use, scope and period stated in it.
+
+
+6. TERMINATION
+
+   If you break this licence, the permissions in section 1 end at once and
+   you must delete every copy of the Work you hold outside GitHub. The
+   copyright holder may enforce its rights by any lawful means.
+
+
+7. NO WARRANTY
+
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.
+
+
+8. GOVERNING LAW
+
+   This licence is governed by the laws of India. Nothing in it limits rights
+   that cannot be limited by law, such as fair dealing.

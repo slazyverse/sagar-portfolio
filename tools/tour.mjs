@@ -1,0 +1,12 @@
+// Dev check: walks through every section and saves a screenshot of each. node tools/tour.mjs <outDir> [WxH] [name,name]
+import { chromium } from 'playwright-core';
+const [out, size = '1600x900', only] = process.argv.slice(2), [width, height] = size.split('x').map(Number), phone = width < 500;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 }), log = new Set(); p.on('console', (m) => m.type() === 'error' && log.add(m.text().slice(0, 1400))); p.on('pageerror', (e) => log.add('pageerror ' + e.stack.slice(0, 600)));
+const t0 = Date.now(); await p.goto('http://localhost:5173/'); const ok = await p.waitForFunction(() => window.__site && !document.body.classList.contains('loading'), null, { timeout: 45000 }).then(() => 1, () => 0); console.log(ok ? `ready ${Date.now() - t0} ms` : 'STUCK LOADING'); await p.waitForTimeout(3000);
+const shot = (n) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 86 }); if (!ok) await shot('stuck'); else {
+  const { T, L, c0, c1 } = await p.evaluate(() => ({ T: __site.T, L: __site.LEN, c0: __site.card(0), c1: __site.card(1) })), H = L.hero;
+  const at = { a0_top: 0, a1: H * 0.22, a2: H * 0.42, a3: H * 0.62, a4: H * 0.72, a5: H * 0.95, b_intro: T.intro + 1.6, c0_about: c0, c1_work: c1, d0_pour: T.studio + 1.15, d1_studio: T.studio + 2.4, d2_low: T.studio + 4.1, e_skills: T.skills + 1.4, f0_macro: T.build + 1.1, f1_apart: T.build + 3.8, f2_type: T.build + 6, g_story: T.story + 1.4, h_wall: T.play + 1.9, i0: T.end + 1, i1: T.end + (1 + L.end) * 0.42, i2: T.end + (1 + L.end) * 0.52, i3: T.end + (1 + L.end) * 0.7, i4_end: T.total };
+  for (const [n, y] of Object.entries(at)) { if (only && !only.split(',').some((o) => n.startsWith(o))) continue; await p.evaluate((v) => scrollTo(0, v * innerHeight), y); await p.waitForTimeout(2300); if (!phone) for (let k = 0; k < 12; k++) { await p.mouse.move(width * (0.56 + 0.008 * k), height * (0.6 - 0.012 * k)); await p.waitForTimeout(14); } await shot(n); }
+  console.log(await p.evaluate(() => `gpu ${__site.quality.ms.toFixed(1)} ms at scale ${__site.quality.scale.toFixed(2)}`)); }
+console.log([...log].join('\n---\n') || 'no errors'); await b.close();

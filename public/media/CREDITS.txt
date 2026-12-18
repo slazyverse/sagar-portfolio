@@ -1,0 +1,7 @@
+Photos behind the project cards (all free to use; none needs credit, listed for the record)
+cartograph  - Topographic map of Colorado, 1913 (Wikimedia Commons / DPLA) - public domain
+deadlockd   - "Gears (20437315996)" (Wikimedia Commons) - CC0
+apix        - "Sunset from a plane (Unsplash)" (Wikimedia Commons) - CC0
+akash       - NASA iss073e0685684, New Delhi under Earth's atmospheric glow (ISS, Aug 2025) - public domain (NASA)
+adityanet   - NASA SDO, X-class solar flare, 29 March 2014 (GSFC_20171208_Archive_e001163) - public domain (NASA)
+Figures over the photos: github.com/slazyverse (Cartograph figure drawn for this site from its README).

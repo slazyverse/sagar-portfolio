@@ -1,0 +1,10 @@
+// Dev check: opens a card the way a person does (wheel still turning) and captures the transition.
+import { chromium } from 'playwright-core';
+const out = process.argv[2], b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('ERR', m.text().slice(0, 500)));
+await p.goto('http://localhost:5173/'); await p.waitForFunction(() => window.__site && !document.body.classList.contains('loading')); await p.waitForTimeout(2500); const st = () => p.evaluate(() => JSON.stringify({ busy: __site.state.busy, project: __site.state.project, lens: +__site.state.lens.toFixed(2) })); let i = 0; const shot = () => p.screenshot({ path: `${out}/${String(i++).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 88 });
+const y = await p.evaluate(() => __site.card(1)); await p.mouse.move(800, 430); await p.evaluate((v) => scrollTo(0, (v - 0.35) * innerHeight), y); await p.waitForTimeout(900); for (let k = 0; k < 4; k++) { await p.mouse.wheel(0, 60); await p.waitForTimeout(16); }
+await p.mouse.click(800, 430); for (let k = 0; k < 14; k++) { await p.mouse.wheel(0, 40 * 0.8 ** k); await p.waitForTimeout(30); } // momentum after the click
+for (let k = 0; k < 5; k++) { await shot(); await p.waitForTimeout(120); } await p.waitForTimeout(2200); console.log('after click + momentum', await st()); await shot();
+for (let k = 0; k < 40; k++) { await p.mouse.move(600 + k * 12, 400 + 60 * Math.sin(k / 6)); await p.waitForTimeout(14); } await shot(); await p.click('#panel .next'); await p.waitForTimeout(2200); console.log('next project', await st()); await shot();
+await p.mouse.wheel(0, 60); await p.waitForTimeout(150); await p.mouse.wheel(0, 60); await p.waitForTimeout(200); await p.mouse.wheel(0, 60); await p.waitForTimeout(1800); console.log('scroll closes', await st()); await shot(); await b.close();

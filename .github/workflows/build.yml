@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check the build
+        run: |
+          test -f dist/index.html
+          js=$(find dist/assets -name '*.js' -exec gzip -c {} \; | wc -c)
+          echo "JavaScript, gzipped: $((js / 1024)) KB"
+          test "$js" -lt 400000 || { echo "JavaScript grew past 400 KB gzipped"; exit 1; }
+          for f in index.html media/about.mp4 media/about_1080.mp4 models/chamber.glb models/monument.glb; do test -f "dist/$f" || { echo "missing dist/$f"; exit 1; }; done

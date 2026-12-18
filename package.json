@@ -1,8 +1,19 @@
 {
-  "name": "portfolio",
+  "name": "sagar-portfolio",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Sagar Tailor's portfolio: a scroll-driven dive to 3,800 m, built with three.js and hand-written GLSL.",
+  "author": "Sagar Tailor (Slazyverse Studio) <sagar885402@gmail.com>",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://dive-into-sagar.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/slazyverse/sagar-portfolio.git"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
     "build": "vite build",

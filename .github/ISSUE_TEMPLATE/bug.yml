@@ -1,0 +1,25 @@
+name: Something looks broken
+description: A section that doesn't load, looks wrong, or runs slowly on your device.
+labels: [bug]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which section?
+      placeholder: e.g. the trench (project cards), the tunnel, the ending
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A screenshot or screen recording helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 15, Safari 26 / Windows laptop, Chrome 148
+    validations:
+      required: true

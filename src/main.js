@@ -70,6 +70,8 @@ async function start() {
   const fluid = new Fluid(), comp = new Composite(), stage = new Stage(q.samples), loader = new Loader($('#count')), sound = new Sound();
   const quality = new Quality(gl, { min: small ? 0.5 : 0.65, max: small ? Math.min(dpr, 1.6) : Math.max(dpr, Math.min(2, dpr * 1.5)), start: small ? Math.min(dpr, 1.2) : dpr, budget: small ? 11 : 8 });
   { const x = gl.getContext(), d = x.getExtension('WEBGL_debug_renderer_info'), name = d ? x.getParameter(d.UNMASKED_RENDERER_WEBGL) : ''; if (/Intel|Radeon\(TM\) Graphics|Radeon Graphics|Vega \d|Mali|Adreno|PowerVR|SwiftShader|llvmpipe/i.test(name)) { quality.lite = 1; quality.scale = Math.min(quality.scale, 1); } } // built-in graphics: start light
+  // ?stats in the address shows which GPU draws the page, the render scale and the lite level (for checking a visitor's machine).
+  if (/[?&]stats\b/.test(location.search)) { const x = gl.getContext(), d = x.getExtension('WEBGL_debug_renderer_info'), gpu = d ? x.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown', box = document.createElement('pre'); box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#9fe;font:11px/1.5 monospace;pointer-events:none;white-space:pre-wrap;max-width:52ch'; document.body.append(box); setInterval(() => { box.textContent = `GPU    ${gpu}\nscale  ${quality.scale.toFixed(2)} of max ${quality.max.toFixed(2)}\nlite   ${quality.lite} (0 = all effects)\nGPU ms ${quality.ms.toFixed(1)} per frame\nview   ${innerWidth}x${innerHeight} @${devicePixelRatio}x`; }, 500); }
   const A = rt(1, 1, { depthBuffer: true, samples: q.samples }), B = rt(1, 1, { depthBuffer: true, samples: q.samples }), D = rt(1, 1);
 
   function resize(full = true) {

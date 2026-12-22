@@ -24,8 +24,8 @@ export class Ending {
 
   /** p: 0 arriving, 1 the very end of the page. */
   update(ctx, { p }) {
-    const { cam } = this, t = ctx.time, tall = ctx.aspect < 0.95, rise = smooth(0.42, 0.86, p); cam.aspect = ctx.aspect; cam.fov = tall ? 38 : 30; cam.position.set(ctx.soft.x * 0.34, ctx.soft.y * 0.2, lerp(8.6, 9, rise)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 9, vw = vh * ctx.aspect, s = lerp(tall ? 0.72 : 0.84, tall ? 0.62 : 0.72, rise), y = lerp(0, vh * (tall ? 0.23 : 0.2), rise), m = this.mark, u = m.material.uniforms;
+    const { cam } = this, t = ctx.time, tall = ctx.aspect < 0.95, rise = smooth(0.42, 0.86, p), short = !tall && ctx.css < 520; cam.aspect = ctx.aspect; cam.fov = tall ? 38 : 30; cam.position.set(ctx.soft.x * 0.34, ctx.soft.y * 0.2, lerp(8.6, 9, rise)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 9, vw = vh * ctx.aspect, s = lerp(tall ? 0.72 : 0.84, tall ? 0.62 : short ? 0.44 : 0.72, rise), y = lerp(0, vh * (tall ? 0.23 : short ? 0.315 : 0.2), rise), m = this.mark, u = m.material.uniforms;
     // the light draws the mark first; the glass appears inside it once the outline is whole
     const form = smooth(0.06, 0.46, p), glass = smooth(0.4, 0.52, p), burst = Math.exp(-(((p - 0.5) / 0.07) ** 2)), breathe = 0.86 + 0.14 * Math.sin(t * 1.1) * Math.sin(t * 0.37 + 1), glint = 0.5 + 0.5 * Math.sin(t * 0.7);
     const spin = (turn(smooth(0.3, 0.55, p)) - 1) * Math.PI * 0.5 + Math.sin(t * 0.3) * 0.12 + ctx.soft.x * 0.2;
@@ -40,7 +40,7 @@ export class Ending {
     this.swarm.u.uGain.value = 1 + burst * 0.8;
 
     const auto = smooth(2.2, 3.6, ctx.idle); this.target.set(lerp(ctx.ndc.x * vw * 0.5, Math.sin(t * 0.5) * Math.min(2.8, vw * 0.4), auto), lerp(ctx.ndc.y * vh * 0.5, Math.sin(t * 0.83) * 1.2 + y * 0.5, auto), 0.2); this.keep.y = y; this.keep.r = s * 1.1;
-    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam);
+    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam); ctx.pals?.update(ctx, this.back, cam, 'end', 8.2, smooth(0.02, 0.2, p));
   }
   render(ctx, stage, target) { this.mark.update(ctx, stage, 0.1); stage.layers(ctx.gl, this.cam, target, { back: this.back, glass: this.glass, front: this.front }); }
 }

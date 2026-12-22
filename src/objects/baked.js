@@ -8,7 +8,7 @@ export function bakedMaterial(A, { map, limits, water = null, vertex = '', insta
     side: THREE.DoubleSide,
     uniforms: {
       tL: { value: map }, tEnv: { value: envMapTex }, uEnvTurn: { value: 0 }, tNoise: { value: A.noise }, uA: { value: new THREE.Color(1, 1, 1) }, uB: { value: new THREE.Color(0, 0, 0) }, uC: { value: new THREE.Color(0, 0, 0) },
-      uFog: { value: fog }, uFogC: { value: new THREE.Color(fogColor) }, uSpec: { value: spec }, uTime: { value: 0 }, uLite: { value: 0 }, ...(lights ?? {}),
+      uFog: { value: fog }, uFogC: { value: new THREE.Color(fogColor) }, uSpec: { value: spec }, uTime: { value: 0 }, uLite: { value: 0 }, uCheap: { value: 0 }, ...(lights ?? {}),
     },
     vertexShader: `attribute vec4 color;varying vec3 vN,vP,vW,vOn;varying vec4 vC;varying vec2 vUv;${vertex}
       void main(){vUv=uv;vC=color;vOn=normal;vW=position;vec4 w=vec4(position,1.);${instanced ? 'vI=aI;w.z-=aI*4.;vW.z-=aI*4.;' : ''}vec4 m=modelViewMatrix*w;vN=normalMatrix*normal;vP=m.xyz;gl_Position=projectionMatrix*m;}`,

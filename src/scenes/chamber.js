@@ -41,7 +41,7 @@ export class Chamber {
     c.position.set(ctx.soft.x * 0.5 + Math.sin(t * 0.11) * 0.12, y + ctx.soft.y * 0.16, z); c.lookAt(0, lerp(lerp(1.5, 0.42, a), 0.35, b), 0); c.updateMatrixWorld();
     const on = smooth(0.06, 0.42, p); this.beads.update(ctx, on, ctx.overUI ? null : this.at(ctx.ndc));
     const u = this.mat.uniforms, breathe = 1 + 0.05 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 2.9);
-    u.uTime.value = t; u.uLite.value = ctx.lite; u.uA.value.setRGB(0.42, 0.72, 1.0).multiplyScalar(lerp(1.4, 0.9, on)); u.uB.value.copy(this.beads.glow).multiplyScalar(4.4 * on * breathe); u.uC.value.setRGB(1, 0.78, 0.52).multiplyScalar(0.9 * smooth(0.02, 0.2, p) * lerp(1, 0.55, on)); u.uEnvTurn.value = ctx.soft.x * 0.02;
+    u.uTime.value = t; u.uCheap.value = u.uLite.value = ctx.lite; u.uA.value.setRGB(0.42, 0.72, 1.0).multiplyScalar(lerp(1.4, 0.9, on)); u.uB.value.copy(this.beads.glow).multiplyScalar(4.4 * on * breathe); u.uC.value.setRGB(1, 0.78, 0.52).multiplyScalar(0.9 * smooth(0.02, 0.2, p) * lerp(1, 0.55, on)); u.uEnvTurn.value = ctx.soft.x * 0.02;
     this.ports[0].material.uniforms.uTime.value = t; this.motes.update(ctx, p, c.position.z);
   }
   render(ctx, stage, target) {

@@ -8,11 +8,11 @@ export class Chat {
     this.input = el('input', { type: 'text', placeholder: copy.placeholder, maxLength: 120, autocomplete: 'off', enterKeyHint: 'send' }); this.input.setAttribute('aria-label', copy.placeholder);
     this.chips = el('div', { className: 'chips' }, ...copy.suggestions.map((s) => el('button', { type: 'button', textContent: s, onclick: () => this.ask(s) })));
     this.form = el('form', { onsubmit: (e) => { e.preventDefault(); const v = this.input.value.trim(); if (v) this.ask(v); } }, this.input); root.append(this.log, this.chips, this.form);
-    this.input.addEventListener('focus', () => root.classList.add('open'));
+    this.input.addEventListener('focus', () => { root.classList.add('open'); document.body.classList.add('chatting'); });
     root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') this.close(); });
     addEventListener('pointerdown', (e) => { if (!root.contains(e.target)) this.close(); });
   }
-  close() { this.root.classList.remove('open'); this.input.blur(); }
+  close() { this.root.classList.remove('open'); document.body.classList.remove('chatting'); this.input.blur(); }
   reply(q) {
     const words = ` ${q.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ')} `; let best = null, score = 0;
     for (const a of this.copy.answers) { const s = a.ask.reduce((n, w) => n + (words.includes(` ${w} `) ? 1 + w.length * 0.1 : 0), 0); if (s > score) { score = s; best = a; } }

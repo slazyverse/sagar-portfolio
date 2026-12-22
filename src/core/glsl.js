@@ -25,7 +25,7 @@ vec3 envMap(vec3 d,float lod){d=normalize(d);vec2 uv=vec2(atan(d.z,d.x)*.1591549
 
 /** Surface grain from a tiling noise texture, and bump mapping without tangents. */
 export const grain = /* glsl */ `
-uniform sampler2D tNoise;
-float tri(vec3 p,vec3 n){vec3 w=n*n;return texture2D(tNoise,p.zy).x*w.x+texture2D(tNoise,p.xz).y*w.y+texture2D(tNoise,p.xy).z*w.z;}
+uniform sampler2D tNoise;uniform float uCheap;   // uCheap: weaker machines read the noise from the one side a surface faces, not all three
+float tri(vec3 p,vec3 n){vec3 w=n*n;float r;if(uCheap>.5){bool x=w.x>w.y&&w.x>w.z,y=!x&&w.y>w.z;vec3 t=texture2D(tNoise,x?p.zy:y?p.xz:p.xy).xyz;r=x?t.x:y?t.y:t.z;}else r=texture2D(tNoise,p.zy).x*w.x+texture2D(tNoise,p.xz).y*w.y+texture2D(tNoise,p.xy).z*w.z;return r;}
 vec3 bump(vec3 N,vec3 P,float h,float s){vec3 dx=dFdx(P),dy=dFdy(P);vec3 a=cross(dy,N),b=cross(N,dx);float det=dot(dx,a);vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(det)*N-s*g);}
 `;

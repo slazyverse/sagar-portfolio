@@ -16,20 +16,33 @@ export class Lens {
         float k=smoothstep(r-.0022,r+.0022,c);float l=max(t.r,max(t.g,t.b));k*=1.+min(l,6.)*.35;s+=t.rgb*k;w+=k;}gl_FragColor=vec4(s/w,m.a);}`, this.u);
     this.join = new Pass(`varying vec2 vUv;uniform sampler2D tC,tB;${coc}void main(){vec4 b=texture2D(tB,vUv);float c=max(abs(coc(vUv)),abs(b.a)*.8);gl_FragColor=vec4(mix(texture2D(tC,vUv).rgb,b.rgb,smoothstep(.0009,.0034,c)),1.);}`, this.u);
   }
+  get plain() { return (this._plain ??= new Pass(`varying vec2 vUv;uniform sampler2D tC;void main(){gl_FragColor=vec4(texture2D(tC,vUv).rgb,1.);}`, this.u)); }
   setSize(w, h) { this.half.setSize(w >> 1, h >> 1); this.blur.setSize(w >> 1, h >> 1); this.u.uPx.value.set(1 / w, 1 / h); this.u.uAsp.value = w / h; }
   /** focus: distance in world units. aperture: blur strength in screen heights. */
   render(gl, src, target, camera, focus, aperture, max = 0.018) {
     const u = this.u; u.tC.value = src.texture; u.tD.value = src.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far; u.uFocus.value = focus; u.uAperture.value = aperture; u.uMax.value = max;
+    if (aperture < 1e-6) { u.tB.value = src.texture; this.plain.render(gl, target); return; } // nothing to blur: just hand the smooth picture on
     this.down.render(gl, this.half); u.tB.value = this.half.texture; this.gather.render(gl, this.blur); u.tB.value = this.blur.texture; this.join.render(gl, target);
   }
+}
+
+/** Where a scene's finished picture goes. `ms` is antialiased and drawn into directly; `flat` receives a picture that is already smooth (the lens's output).
+ *  Only the one a scene needs is ever allocated, and `texture`/`rt` always point at the latest. */
+export class Slot {
+  constructor(samples) { this.ms = rt(1, 1, { depthBuffer: true, samples, resolveDepthBuffer: false }); this.flat = rt(1, 1); this.rt = this.ms; }
+  smooth(samples) { this.ms.samples = samples; this.ms.dispose(); }
+  use(flat) { return (this.rt = flat ? this.flat : this.ms); }
+  get texture() { return this.rt.texture; }
+  setSize(w, h) { this.ms.setSize(w, h); this.flat.setSize(w, h); }
 }
 
 /** Shared buffers for scenes: what's behind the glass, the glass's own back-face normals, and the lens. */
 export class Stage {
   constructor(samples) {
     const depth = () => { const d = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; return d; };
+    this.samples = samples; this.lite = 0; this.direct = false;
     this.raw = rt(1, 1, { depthBuffer: true, depthTexture: depth(), samples });
-    this.back = rt(1, 1, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.back = rt(1, 1, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, resolveDepthBuffer: false });
     this.norm = rt(1, 1, { depthBuffer: true });
     this.lens = new Lens();
     this.blit = new Pass(`varying vec2 vUv;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.);}`, { t: { value: null } });
@@ -40,24 +53,32 @@ export class Stage {
     });
   }
   setSize(w, h) { for (const t of [this.raw, this.back, this.norm, this.lens]) t.setSize(w, h); }
-  copy(gl, src, target) { this.blit.uniforms.t.value = src.texture; this.blit.render(gl, target); }
+  /** Without the lens, scenes are drawn straight into the buffer the glass looks through, so that one has to be antialiased itself. */
+  setLite(lite, ...slots) {
+    this.lite = lite; const direct = lite > 0; if (direct === this.direct) return; this.direct = direct; const n = direct ? Math.min(2, this.samples) : this.samples;
+    slots.forEach((s) => s.smooth(n)); this.back.samples = direct ? n : 0; this.back.depthBuffer = direct; this.back.dispose(); if (direct) { this.raw.dispose(); this.lens.half.dispose(); this.lens.blur.dispose(); }
+  }
 
-  /** A whole scene through the lens, straight to target. */
-  world(gl, scene, camera, target, { focus, aperture = 0, max, text = false }) {
-    gl.setRenderTarget(this.raw); gl.clear(); gl.render(scene, camera);
-    if (aperture > 0 && !this.lite) this.lens.render(gl, this.raw, target, camera, focus, aperture, max); else this.copy(gl, this.raw, target);
-    if (text) { camera.layers.set(1); gl.setRenderTarget(target); gl.clearDepth(); gl.render(scene, camera); camera.layers.set(0); } // captions sit on layer 1, so the lens never blurs them
+  /** A whole scene through the lens, straight to a slot (or a plain target). */
+  world(gl, scene, camera, out, { focus, aperture = 0, max, text = false }) {
+    const lens = aperture > 0 && !this.lite, target = out.use ? out.use(lens) : out;
+    if (text && !scene.userData.topped) { scene.userData.topped = true; scene.traverse((o) => { if (o.layers.mask === 2 && o.material) { o.material.depthTest = false; o.renderOrder += 1000; } }); } // captions sit on layer 1: always on top, never blurred
+    if (lens) {
+      gl.setRenderTarget(this.raw); gl.clear(); gl.render(scene, camera); this.lens.render(gl, this.raw, target, camera, focus, aperture, max);
+      if (text) { camera.layers.set(1); gl.setRenderTarget(target); gl.render(scene, camera); camera.layers.set(0); }
+    } else { if (text) camera.layers.enable(1); gl.setRenderTarget(target); gl.clear(); gl.render(scene, camera); if (text) camera.layers.set(0); }
   }
   /** back: drawn first, lens-blurred, and seen through any glass. glass: glass meshes. front: drawn last, always sharp. */
-  layers(gl, camera, target, { back, glass, front, focus, aperture = 0, max }) {
-    this.world(gl, back, camera, this.back, { focus, aperture, max });
+  layers(gl, camera, out, { back, glass, front, focus, aperture = 0, max }) {
+    this.world(gl, back, camera, this.back, { focus, aperture: this.lite ? 0 : aperture || 1e-9, max });
+    const B = this.blit.mesh, top = front?.children.length ? front : null;
     if (glass) {
-      glass.overrideMaterial = this.backNormals;
+      B.visible = false; glass.overrideMaterial = this.backNormals;
       gl.setRenderTarget(this.norm); gl.clear(); gl.render(glass, camera);
-      glass.overrideMaterial = null;
+      glass.overrideMaterial = null; B.visible = true;
     }
-    gl.setRenderTarget(target); gl.clear(); this.copy(gl, this.back, target);
-    if (glass) gl.render(glass, camera);
-    if (front) gl.render(front, camera);
+    // the picture behind goes in as the first thing in the same draw, so the antialiased buffer is resolved once, not three times
+    const target = out.use(false), first = glass ?? top; if (B.parent !== first) first.add(B); this.blit.uniforms.t.value = this.back.texture;
+    gl.setRenderTarget(target); gl.clear(); gl.render(first, camera); if (glass && top) gl.render(top, camera);
   }
 }

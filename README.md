@@ -39,6 +39,8 @@ There are no pages. You scroll and you sink. Each part of the portfolio is a pla
 | 1,400–2,200 m | **The ruins** | SLAZYVERSE STUDIO as colossal stone letters on the sea floor. Your pointer is the torch. Wake every letter and see what happens. |
 | 2,200–3,800 m | **The abyss** | A bioluminescent swarm gathers into the S. Plankton drift in pulsing colonies and follow your light. |
 
+You're not alone on the way down. Wherever there's open water you'll meet **Lumi**: small creatures of the site's own, half moon jellyfish, half dumbo octopus. They're curious, never afraid. One swims over to look at your pointer, the others watch it, and touching one sets off all of them.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/media/02-intro.jpg" alt="Intro: HELLO, MY NAME IS SAGAR beside a black-and-white portrait made of dust"><br><sub><b>The reef.</b> A portrait drawn from dust.</sub></td>
@@ -90,10 +92,12 @@ flowchart LR
 - Lighting for the engine room, tunnel and ruins is path traced in Blender Cycles and baked into colour channels, so the site can switch individual lights on and off at runtime.
 
 **Performance**
-- `quality.js` measures the real GPU time per frame and picks a render scale from it, so a weak laptop stays smooth and a strong one stays sharp.
-- Phones get half-size lightmaps, fewer particles and a 1080p About video; large, sharp screens get it in 4K.
+- Before opening, the site times one real frame and starts each machine at the sharpness it can hold; `quality.js` then keeps measuring and adjusts place by place. Where there is no GPU timer (iPhones, Firefox) it judges by frame rate, and recognises a battery saver's cap.
+- However small the scenes are drawn, the last pass fills the screen's own pixels with an edge-following cubic filter and a touch of sharpening.
+- The first three places open after about 3.5 MB. The deeper ones load, build and compile in the background while you look around; dive faster than they arrive and the page simply waits for them.
+- Phones get their own layouts, half-size lightmaps and a 1080p About video; large, sharp screens get it in 4K and the project films in 1440p. A phone's address bar sliding away never moves or rebuilds the page.
 - Video textures download only when they're about to be seen and play only while on screen.
-- JavaScript: 301 KB gzipped. On the development machine the GPU needs 3.5 ms per frame on desktop and 1.8 ms on a phone-sized view, well inside a 16.7 ms frame.
+- JavaScript: 311 KB gzipped, two thirds of it the 3D engine in its own long-cached file. On the development machine the GPU needs 1–6 ms a frame at 1080p; on its weakest chip, a two-core built-in Radeon, the full dive holds about 60 frames a second at 1080p, and on a phone-sized screen it does so with every effect on.
 
 **Accessible by default**
 - The real text of every section is in the page as HTML, for screen readers, search engines and browsers without WebGL. Without WebGL you get a clean, readable page.
@@ -108,7 +112,7 @@ src/
   main.js          scroll timeline, input, routing (#/work/<project>), loading
   content.js       every word, project, link and chat answer on the site
   core/            renderer plumbing: lens blur, bloom, composite, fluid, quality, text, media
-  objects/         things in the scenes: DNA, cards, keyboard, portrait, swarm, school, reef…
+  objects/         things in the scenes: DNA, cards, keyboard, portrait, Lumi (pals.js), swarm, school, reef…
   scenes/          one file per place: hero, intro, work, chamber, skills, showcase, timeline, monument, ending
   ui/              loader, panel, chat, sound
 public/
@@ -116,7 +120,7 @@ public/
   media/           project loops and posters, portraits, the About video (4K + 1080p)
 tools/
   blender/         Python scripts that build and path-trace the models, lightmaps and clips
-  flows.mjs        52 automated checks: every way to move around, desktop, phone, reduced motion, no WebGL
+  flows.mjs        79 checks in five parts that run side by side: places, work, play, phone, and what goes wrong in real life
   tour.mjs         screenshots of every section, plus GPU timing
 docs/media/        images for this README
 ```
@@ -135,7 +139,8 @@ npm run preview    # serve the build at http://localhost:4173
 The checks drive a real Chrome on the real GPU, with the dev server running:
 
 ```bash
-node tools/flows.mjs   # 52 checks, prints ALL 52 PASSED
+node tools/flows.mjs         # every check, about a minute
+node tools/flows.mjs phone   # or just one part
 node tools/tour.mjs out/ 390x844
 ```
 

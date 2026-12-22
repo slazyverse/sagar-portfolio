@@ -41,7 +41,7 @@ export class Hero {
     f.material.uniforms.uGain.value *= smooth(0.3, 1, i); f.mesh.visible = i > 0.04;
 
     this.reel.update(ctx, (wake * 0.95 + burst * 0.5) * breathe, vw, vh, lerp(-vh * 0.3, 0, smooth(0.4, 0.66, p))); this.flare.update(ctx, (wake * 0.40 + burst * 0.85) * breathe);
-    this.reef.group.position.y = lerp(-2.5, 0.12, dive) ; this.reef.update(ctx, { grow, loose: lerp(0.045, 0.5, smooth(0, 0.5, p)) * smooth(0.3, 1, i), light: (wake + burst * 0.8) * breathe });
+    this.reef.group.position.y = lerp(-2.5, 0.12, dive) ; this.reef.update(ctx, { grow, loose: lerp(0.045, 0.5, smooth(0, 0.5, p)) * smooth(0.3, 1, i), light: (wake + burst * 0.8) * breathe, narrow: tall ? 1.7 : 0 });
 
     // Streaks follow the pointer; left alone, they wander by themselves.
     this.idle = ctx.pointerMoved ? 0 : this.idle + ctx.dt;
@@ -51,7 +51,7 @@ export class Hero {
       lerp(ctx.ndc.y * vh * 0.5 + cam.position.y, Math.sin(t * 0.83) * 1.25 - 0.1, auto), 0.2);
     this.keep.r = s * 1.1; this.streaks.update(ctx, this.target, smooth(0.3, 0.6, p) * 0.9, this.keep); this.streaks.material.uniforms.uOp.value = smooth(0.5, 1, i);
     this.motes.update(ctx, p * 1.6); this.motes.material.uniforms.uGain.value = smooth(0.1, 1, i); this.bg.update(ctx);
-    this.bg.pass.uniforms.uGain.value = smooth(0, 0.8, i); if (i > 0.9) ctx.visitors?.update(ctx, this.back, cam);
+    this.bg.pass.uniforms.uGain.value = smooth(0, 0.8, i); if (i > 0.9) ctx.visitors?.update(ctx, this.back, cam); ctx.pals?.update(ctx, this.back, cam, 'hero', 6.6, smooth(0.35, 0.9, i) * smooth(1.35, 1.1, p));
   }
 
   render(ctx, stage, target) {

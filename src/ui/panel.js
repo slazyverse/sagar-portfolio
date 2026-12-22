@@ -31,22 +31,22 @@ export class Panel {
 
     if (mode === 'work') {
       const h = typed(el('h2'), C.workHeading); this.items = C.projects.map((p, i) => button(`-> ${p.title.join(' ')}`, () => on.pick(i)));
-      this.root.append(el('div', { className: 'block list' }, h, el('ul', {}, ...this.items.map((b) => el('li', {}, b)))));
+      this.root.append(el('div', { className: 'block list' }, h, el('ul', {}, ...this.items.map((b) => el('li', {}, b))))); if (on.touch) this.root.append(el('p', { className: 'tip' }, (this.count = el('b')), ' Tap the card to open it'));
     } else if (mode === 'detail') {
       const a = (this.article = el('article', { tabIndex: -1 })), i = C.projects.indexOf(project), next = C.projects[(i + 1) % C.projects.length]; a.setAttribute('aria-label', project.title.join(' '));
       a.append(typed(el('h3'), project.title.join(' ')), typed(el('p', { className: 'meta' }), project.meta), typed(el('p', { className: 'text' }), project.text));
       if (project.about) a.append(button(`-> ${project.button}`, () => on.play(), 'play'));
       if (project.facts?.length) a.append(el('dl', {}, ...project.facts.map(([k, v]) => el('div', {}, typed(el('dt'), k), typed(el('dd'), v)))));
       if (project.links.length) a.append(el('div', { className: 'links' }, ...project.links.map((l) => typed(el('a', { href: l.url, target: '_blank', rel: 'noopener' }), l.label))));
-      a.append(el('div', { className: 'ends' }, button('<- Close', () => on.close(), 'close'), button(`Next: ${next.title.join(' ')} ->`, () => on.next(), 'next'))); this.root.append(a);
+      this.root.append(a, el('div', { className: 'ends' }, button('<- Close', () => on.close(), 'close'), button(`Next: ${next.title.join(' ')} ->`, () => on.next(), 'next'))); // outside the text, so on a phone they stay put while it scrolls
     } else if (mode === 'studio') this.root.append(block(C.studio.heading, C.studio.text));
     else if (mode === 'skills') this.root.append(block(C.skills.heading, C.skills.text));
     else if (mode === 'build') this.root.append(block(C.build.heading, ''));
     else if (mode === 'type') {
-      this.items = on.finishes.map((f, i) => button(f, () => on.finish(i), 'swatch')); this.root.append(block(C.build.prompt, '', el('div', { className: 'row' }, ...this.items)));
+      this.items = on.finishes.map((f, i) => button(f, () => on.finish(i), 'swatch')); this.root.append(block(on.touch ? C.build.promptTouch : C.build.prompt, '', ...(on.touch ? [button(`-> ${C.build.keys}`, () => on.keys(), 'keys')] : []), el('div', { className: 'row' }, ...this.items)));
     } else if (mode === 'story') this.root.append(block(C.story.heading, ''));
-    else if (mode === 'play') this.root.append(block(C.play.title, C.play.text));
+    else if (mode === 'play') this.root.append(block(C.play.title, on.touch ? C.play.touch : C.play.text));
     for (const [n, t, d] of queue) this.cancels.push(scramble(n, t, d, on.calm));
   }
-  current(i) { this.items?.forEach((b, j) => b.setAttribute('aria-current', String(i === j))); }
+  current(i) { if (this.count) this.count.textContent = `${String(i + 1).padStart(2, '0')}/${String(this.items?.length ?? 0).padStart(2, '0')}`; this.items?.forEach((b, j) => b.setAttribute('aria-current', String(i === j))); }
 }

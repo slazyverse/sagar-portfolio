@@ -151,7 +151,7 @@ export class Showcase {
     } else this.water.uWOn.value = 0;
     for (const b of B) if (this.lastP < b.at && p >= b.at && p - b.at < 0.04) { this.kb.press(b.key, 0.18); this.puff(this.keyPoint(b.key, this.v), 18); this.flashAt = t; this.flashKey = b.key; }
     this.lastP = p; this.flash.intensity = 2.6 * Math.exp(-(t - this.flashAt) * 4.5); if (this.flashKey !== undefined) this.keyPoint(this.flashKey, this.flash.position).y += 0.18;
-    const near = clamp((p - 0.1) / 0.16), back = lerp(1, this.back, near); c.fov = 30; c.position.set(v[1] * (this.tall ? 0.4 : 1) + ctx.soft.x * 0.22, v[2] * lerp(1, this.tall ? 1.6 : 1, near) + ctx.soft.y * 0.14, v[3] * back); this.look.set(v[4], v[5], v[6]); c.lookAt(this.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const near = clamp((p - 0.1) / 0.16), back = lerp(1, this.back, near); c.fov = 30; c.position.set(v[1] * (this.tall ? 0.4 : 1) + ctx.soft.x * 0.22, v[2] * lerp(1, this.tall ? 1.6 : 1, near) + ctx.soft.y * 0.14, v[3] * back); this.lift = damp(this.lift ?? 0, ctx.typing ? 1 : 0, 5, dt); this.look.set(v[4], v[5] - this.lift * 1.5, v[6]); c.position.y -= this.lift * 1.5; c.lookAt(this.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.spin.x += this.spin.v * dt; this.spin.v *= Math.exp(-dt * 3); if (!this.live) this.spin.x = damp(this.spin.x, 0, 3, dt);
     this.holder.rotation.set(v[7] + 0.02 * Math.sin(t * 0.5), v[8] + this.spin.x + 0.03 * Math.sin(t * 0.37), 0); const want = this.tall || !(p > 0.38 && p < 0.76) ? 0 : (this.note ?? -1) % 2 === 1 ? 0.78 : -0.78; this.shiftX = damp(this.shiftX ?? 0, want, 2.2, dt); this.holder.position.x = this.shiftX; this.holder.position.y = lerp(0, this.tall ? 0.45 : 0.12, e) + 0.015 * Math.sin(t * 0.8); this.kb.update(ctx, e);
     const C = this.kb.colours, f = this.kb; this.glow.lerp(this.userFinish ? C[f.finish].glow : this.tint.lerpColors(C[2].glow, C[1].glow, smooth(0.21, 0.5, p)), 1 - Math.exp(-dt * 2.5)); this.bg.update(ctx);
@@ -207,7 +207,7 @@ export class Showcase {
     for (let j = 0; j < this.bN; j++) { if (this.bLife[j] <= 0) continue; this.bLife[j] -= dt; const o = j * 3; this.bVel[o + 1] += dt * 0.25; this.bVel[o] *= 1 - dt * 1.5; this.bVel[o + 2] *= 1 - dt * 1.5; this.bPos[o] += (this.bVel[o] + Math.sin(t * 6 + j) * 0.04) * dt; this.bPos[o + 1] += this.bVel[o + 1] * dt; this.bPos[o + 2] += this.bVel[o + 2] * dt; if (this.bLife[j] <= 0) this.bSize[j] = 0; }
     this.puffs.geometry.attributes.position.needsUpdate = true; this.puffs.geometry.attributes.aS.needsUpdate = true; this.puffs.material.uniforms.uH.value = ctx.h;
 
-    this.hot = false; if (canHover && this.live) { this.ray.setFromCamera(ctx.ndc, c); this.hot = this.ray.intersectObjects(this.kb.caps.children, false).length > 0; }
+    ctx.pals?.update(ctx, this.scene, c, 'build', Math.max(2.2, this.focus ?? 6), smooth(0.1, 0.2, p) * smooth(1, 0.93, p)); this.hot = false; if (canHover && this.live) { this.ray.setFromCamera(ctx.ndc, c); this.hot = this.ray.intersectObjects(this.kb.caps.children, false).length > 0; }
     this.aperture = lerp(this.tall ? 0.03 : 0.06, 0.010, smooth(0.12, 0.32, p)); this.focus = p < 0.3 ? lerp(2.75, 6.3, smooth(0.14, 0.3, p)) : c.position.length() - 0.1;
   }
   render(ctx, stage, target) { const g = ctx.gl; g.shadowMap.enabled = true; stage.world(g, this.scene, this.cam, target, { focus: this.focus, aperture: this.aperture, max: 0.016, text: true }); g.shadowMap.enabled = false; }

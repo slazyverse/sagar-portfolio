@@ -63,23 +63,23 @@ export class Skills {
     this.ripple.frustumCulled = false; this.ripple.renderOrder = 9; this.scene.add(this.ripple);
     // a line of light drawn out under each group's name
     groups.forEach((g) => { g.rule = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOp: { value: 0 } },
-      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vUv;uniform float uOp;void main(){float e=1.-abs(vUv.x-.5)*2.;gl_FragColor=vec4(vec3(.5,.9,1.)*pow(e,1.5)*exp(-pow((vUv.y-.5)*6.,2.))*uOp,1.);}' })); this.scene.add(g.rule); });
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vUv;uniform float uOp;void main(){float e=max(1.-abs(vUv.x-.5)*2.,0.);gl_FragColor=vec4(vec3(.5,.9,1.)*pow(e,1.5)*exp(-pow((vUv.y-.5)*6.,2.))*uOp,1.);}' })); this.scene.add(g.rule); });
   }
   layout(ctx) {
     const tall = (this.tall = ctx.aspect < 0.95); this.cam.aspect = ctx.aspect; this.cam.fov = tall ? 52 : 34; this.cam.updateProjectionMatrix(); const vh = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 8, vw = vh * ctx.aspect, px = ctx.H / vh;
     this.sx = tall ? Math.min(1, vw / 7.4) : 1; this.sy = tall ? 1.15 : 1; this.step = tall ? 8.4 : 5.2; // distance between groups on the way down
-    this.nodes.forEach((n) => n.label.set([n.name.toUpperCase()], tall ? 0.135 : 0.13, px * 1.25)); this.groups.forEach((g) => g.title3d.set([g.name.toUpperCase()], Math.min(tall ? 0.4 : 0.46, (vw * 0.8) / (g.name.length * 0.6)), px));
+    const em = Math.max(tall ? 0.142 : 0.13, 11.5 / (ctx.css / vh)); this.nodes.forEach((n) => { const mine = this.groups[n.gi].items.length, gap = Math.min(0.9, 4.25 / Math.max(1, mine - 1)); n.zig = [((n.i + n.gi) % 2 ? 1 : -1) * (0.72 + 0.42 * Math.abs(Math.sin(n.i * 2.4 + n.gi))) * Math.min(1, vw / 3.6), 2.12 - n.i * gap]; n.label.set([n.name.toUpperCase()], em, px * 1.25); }); this.groups.forEach((g) => g.title3d.set([g.name.toUpperCase()], Math.min(tall ? 0.4 : 0.46, (vw * 0.8) / (g.name.length * 0.6)), px));
   }
   /** A press: a ring of light through the water, and the star you pressed flares. Returns true if it was a star. */
   poke(ndc) { const t = this.u.uTime.value, at = this.best ? this.best.at : (this.ray ??= new THREE.Raycaster(), this.ray.setFromCamera(ndc, this.cam), this.ray.ray.at(8, this.v)); this.ripple.position.copy(at); this.ripple.scale.setScalar(3.2); this.rippleAt = t; if (this.best) this.best.kick = 1.6; return !!this.best; }
 
   /** p: 0..1 through the section. */
   update(ctx, { p, canHover }) {
-    const t = ctx.time, c = this.cam, STEP = this.step, n = this.groups.length, s = clamp((p - 0.16) / 0.7) * (n - 1), i = Math.round(s), f = s - i, dwell = i + (Math.sign(f) * Math.pow(Math.abs(f) * 2, 1.7)) / 2, y0 = lerp(2.4, 0, smooth(0, 0.16, p)) - dwell * STEP - smooth(0.88, 1, p) * 1.6;
+    const t = ctx.time, c = this.cam, STEP = this.step, n = this.groups.length, s = clamp((p - 0.16) / 0.7) * (n - 1), i = Math.round(s), f = s - i, dwell = i + (Math.sign(f) * Math.pow(Math.abs(f) * 2, this.tall ? 3 : 2)) / 2, y0 = lerp(2.4, 0, smooth(0, 0.16, p)) - dwell * STEP - smooth(0.88, 1, p) * 1.6;
     this.group = i; c.position.set(ctx.soft.x * 0.7 + Math.sin(t * 0.1) * 0.2, y0 + ctx.soft.y * 0.4, 8); c.lookAt(ctx.soft.x * 0.2, y0 + lerp(0.9, 0, smooth(0, 0.2, p)), 0); c.updateMatrixWorld();
     this.u.uTime.value = t; this.u.uH.value = ctx.h; let best = null, bd = 0.11;
     this.nodes.forEach((nd, k) => {
-      const w = nd.home; nd.at.set(w.x * this.sx + Math.sin(t * 0.23 + k) * 0.09, w.y * this.sy - nd.gi * STEP + Math.cos(t * 0.19 + k * 1.7) * 0.08, w.z + Math.sin(t * 0.17 + k * 2.3) * 0.12);
+      const w = nd.home; const Z = this.tall; nd.at.set((Z ? nd.zig[0] : w.x * this.sx) + Math.sin(t * 0.23 + k) * (Z ? 0.05 : 0.09), (Z ? nd.zig[1] : w.y * this.sy) - nd.gi * STEP + Math.cos(t * 0.19 + k * 1.7) * (Z ? 0.04 : 0.08), w.z * (Z ? 0.25 : 1) + Math.sin(t * 0.17 + k * 2.3) * 0.12);
       if (canHover && Math.abs(nd.gi - s) < 0.6) { this.v.copy(nd.at).project(c); const d = Math.hypot((this.v.x - ctx.ndc.x) * ctx.aspect, this.v.y - ctx.ndc.y) * 0.5; if (d < bd) { bd = d; best = nd; } }
     });
     if (best !== this.best) { this.best = best; this.since = t; } // pointing at a star: after a moment its neighbours answer
@@ -94,7 +94,7 @@ export class Skills {
     this.groups.forEach((g, k) => { const vis = smooth(0.8, 0.25, Math.abs(k - s)) * smooth(0.06, 0.2, p) * smooth(1, 0.9, p), ty = -k * STEP + (this.tall ? 2.95 : 0); g.title3d.mesh.position.set(0, ty, -0.6); g.title3d.update(ctx, vis);
       const w = (g.title3d.w - g.title3d.pad * 2) * 1.25 * smooth(0.3, 1, vis); g.rule.position.set(0, ty - g.title3d.h * 0.3, -0.6); g.rule.scale.set(Math.max(w, 1e-3), 0.05, 1); g.rule.material.uniforms.uOp.value = vis * 0.9; g.rule.quaternion.copy(c.quaternion); });
     this.ripple.material.uniforms.uAge.value = t - (this.rippleAt ?? -99); this.ripple.quaternion.copy(c.quaternion);
-    ctx.visitors?.update(ctx, this.scene, c); this.school.update(ctx, c, { x: 0, y: y0 + 1.5, z: -5.5 }); this.bg.update(ctx); this.bg.pass.uniforms.uFrom.value.y = lerp(0.62, 1.25, p); this.bg.pass.uniforms.uGain.value = lerp(1.25, 0.6, p);
+    ctx.visitors?.update(ctx, this.scene, c); ctx.pals?.update(ctx, this.scene, c, 'skills', 7.4, smooth(0.02, 0.12, p)); this.school.update(ctx, c, { x: 0, y: y0 + 1.5, z: -5.5 }); this.bg.update(ctx); this.bg.pass.uniforms.uFrom.value.y = lerp(0.62, 1.25, p); this.bg.pass.uniforms.uGain.value = lerp(1.25, 0.6, p);
     this.motes.mesh.position.y = y0; this.motes.update(ctx, -y0 * 0.8, 8);
     const u = this.ceil.material.uniforms; u.uTime.value = t; u.uCam.value.copy(c.position); u.uAmb.value.copy(ctx.amb); u.uGain.value = smooth(0.42, 0.05, p) * 1.5; this.ceil.visible = u.uGain.value > 0.001;
   }

@@ -46,28 +46,36 @@ export class Composite {
       tA: { value: null }, tB: { value: null }, tD: { value: null }, uWipe: { value: 0 }, uLens: { value: 0 },
       uTime: { value: 0 }, uAsp: { value: 1 }, uC: { value: new THREE.Vector2(0.5, 0.5) },
     });
-    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp;${common}
+    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp,uUp;uniform vec2 uSize;${common}
+      // Machines that draw the scene smaller than the screen still get a full-resolution picture: a cubic filter follows the edges, a touch of sharpening
+      // brings back their bite, and the neighbourhood's own range keeps it from ringing.
+      vec3 sharp(vec2 uv){vec2 p=uv*uSize,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,q0=(c-1.)/uSize,q3=(c+2.)/uSize,q12=(c+w2/w12)/uSize;
+        vec3 n=texture2D(t,vec2(q12.x,q0.y)).rgb,l=texture2D(t,vec2(q0.x,q12.y)).rgb,m=texture2D(t,q12).rgb,r=texture2D(t,vec2(q3.x,q12.y)).rgb,s=texture2D(t,vec2(q12.x,q3.y)).rgb;
+        float wn=w12.x*w0.y,wl=w0.x*w12.y,wm=w12.x*w12.y,wr=w3.x*w12.y,ws=w12.x*w3.y;vec3 o=(n*wn+l*wl+m*wm+r*wr+s*ws)/(wn+wl+wm+wr+ws);
+        vec3 lo=min(m,min(min(n,s),min(l,r))),hi=max(m,max(max(n,s),max(l,r)));vec3 d=(o-(n+s+l+r)*.25);return clamp(o+d*.8*uUp,mix(m,lo,.9),mix(m,hi,.9));}
       // Khronos PBR Neutral: leaves ordinary colours alone and rolls bright ones off the way a camera does
       vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float d=.24,n=1.-d*d/(p+d-.76);c*=n/p;float g=1.-1./(.15*(p-n)+1.);return mix(c,vec3(n),g);}
       void main(){
         vec2 q=vUv-.5;vec2 ca=q*dot(q,q)*.0028;
-        vec3 c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);
+        vec3 c;if(uUp<.01)c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);else{c=sharp(vUv);vec3 b=texture2D(t,vUv).rgb;c+=vec3(texture2D(t,vUv+ca).r-b.r,0.,texture2D(t,vUv-ca).b-b.b);}
         c+=texture2D(tBloom,vUv).rgb*uBloom*vec3(1.04,1.,.97);
         c*=1.-.52*dot(q*vec2(1.05,1.),q*vec2(1.05,1.));
         c=neutral(max(c,0.));c=pow(c,vec3(.45454));
         float l=dot(c,vec3(.3,.6,.1)),g=hash21(gl_FragCoord.xy+fract(uTime*7.3)*vec2(317.,911.))+hash21(gl_FragCoord.yx+fract(uTime*5.1)*vec2(127.,613.))-1.;
         c+=g*mix(.012,.020,4.*l*(1.-l));                                                       // fine film grain, also hides banding
         gl_FragColor=vec4(c*uFade,1.);
-      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 } });
+      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 }, uUp: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } });
   }
-  setSize(w, h) { this.hdr.setSize(w, h); this.bloom.setSize(w, h); }
+  /** up: how much smaller than the canvas the scenes are drawn (0: not at all, 1: half or less). */
+  scale(up) { this.grade.uniforms.uUp.value = up; }
+  setSize(w, h) { this.grade.uniforms.uSize.value.set(w, h); this.hdr.setSize(w, h); this.bloom.setSize(w, h); }
   /** source: draw this pass instead of the scenes (used by the loader). */
-  render(gl, time, aspect, source = this.mix) {
+  render(gl, time, aspect, source = this.mix, only = null) { // only: one scene fills the screen, so there is nothing to mix
     this.mix.uniforms.uTime.value = this.grade.uniforms.uTime.value = time;
     this.mix.uniforms.uAsp.value = aspect;
-    source.render(gl, this.hdr);
-    this.grade.uniforms.t.value = this.hdr.texture;
-    this.grade.uniforms.tBloom.value = this.bloom.render(gl, this.hdr);
+    const src = only ?? this.hdr; if (!only) source.render(gl, this.hdr);
+    this.grade.uniforms.t.value = src.texture;
+    this.grade.uniforms.tBloom.value = this.bloom.render(gl, src);
     this.grade.render(gl, null);
   }
 }

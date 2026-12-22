@@ -19,7 +19,7 @@ export class Monument {
     this.school = new School(A, Math.round(q.fish * 0.8), { spread: [2.6, 0.5, 1.6] }); this.school.u.uWater.value.setRGB(0.004, 0.014, 0.02); this.school.u.uGain.value = 0.7;
     this.wake = new PingPong(256, 160, { type: THREE.HalfFloatType });
     const u = (this.u = {
-      tL: { value: A.monumentLight }, tNoise: { value: A.noise }, tWake: { value: null }, uTime: { value: 0 }, uDt: { value: 0.016 }, uTop: { value: new THREE.Color(0.042, 0.078, 0.12) }, uSky: { value: new THREE.Color(0.011, 0.026, 0.04) }, uRim: { value: new THREE.Color(0.034, 0.12, 0.18) }, uIgnite: { value: 0 }, uIgniteAt: { value: -99 }, uCentre: { value: new THREE.Vector2(0, -2.2) },
+      tL: { value: A.monumentLight }, tNoise: { value: A.noise }, tWake: { value: null }, uTime: { value: 0 }, uCheap: { value: 0 }, uDt: { value: 0.016 }, uTop: { value: new THREE.Color(0.042, 0.078, 0.12) }, uSky: { value: new THREE.Color(0.011, 0.026, 0.04) }, uRim: { value: new THREE.Color(0.034, 0.12, 0.18) }, uIgnite: { value: 0 }, uIgniteAt: { value: -99 }, uCentre: { value: new THREE.Vector2(0, -2.2) },
       uTorch: { value: new THREE.Vector3() }, uAim: { value: new THREE.Vector3(0, 0, -1) }, uTorchC: { value: new THREE.Color(1, 0.9, 0.75) }, uPower: { value: 0 }, uPing: { value: new THREE.Vector4(0, 0, 0, -99) }, uWater: { value: new THREE.Color(0.006, 0.02, 0.028) }, uH: { value: 1000 },
     });
     const torch = `uniform vec3 uTorch,uAim,uTorchC;uniform float uPower,uTime;uniform vec4 uPing;uniform sampler2D tWake;
@@ -145,25 +145,25 @@ export class Monument {
     })); m.frustumCulled = false; return m;
   }
 
-  layout(ctx) { const tall = (this.tall = ctx.aspect < 0.95); this.cam.aspect = ctx.aspect; this.cam.fov = tall ? 50 : 32; this.cam.updateProjectionMatrix(); }
+  layout(ctx) { const tall = (this.tall = ctx.aspect < 0.95); this.cam.aspect = ctx.aspect; this.cam.fov = tall ? 60 : 32; this.cam.updateProjectionMatrix(); }
   at(ndc) { this.ray.setFromCamera(ndc, this.cam); return this.ray.ray.intersectPlane(this.plane, this.hit); }
   /** A press: a sonar pulse from where you point. */
   poke(ndc, time) { const h = this.at(ndc); if (!h) return; this.u.uPing.value.set(h.x, h.y, h.z, time); this.echoed = false; }
   update(ctx, { p }) {
     const t = ctx.time, c = this.cam, tall = this.tall, a = smooth(0, 0.55, p), b = smooth(0.6, 1, p), u = this.u;
     if (tall) { // a phone is too narrow for the whole name: travel along it
-      const x = lerp(-5.6, 5.6, smooth(0.04, 0.96, p));
-      c.position.set(x * 0.85, 4.6, 8.6); c.lookAt(x, 0.8, -2.4);
+      const x = (this.eye = lerp(-4.7, 4.7, smooth(0.1, 0.9, p)));
+      c.position.set(x * 0.86 + ctx.soft.x * 0.3, 5.0, 10.2); c.lookAt(x, 0.3, -2.4);
     } else { // the camera glides in low past STUDIO, then rises to take in the whole name
       c.position.set(lerp(-5.5, 0, a) + ctx.soft.x * 0.5, lerp(1.4, 6.6, a) + ctx.soft.y * 0.3 - b * 0.4, lerp(5.5, 13.2, a) - b * 1.2);
       c.lookAt(lerp(-2.5, 0, a), lerp(0.9, 0.75, a), lerp(-1.5, -2.6, a));
     }
     c.updateMatrixWorld();
     // the torch: where you point, or searching by itself
-    const idle = ctx.idle > 8 || ctx.calm || !ctx.pointerSeen, h = idle ? null : this.at(ctx.ndc), want = h ? this.v.copy(h) : this.v.set(Math.sin(t * 0.31) * 6.5, 0.7, -2.2 + Math.sin(t * 0.47) * 2.4);
+    const idle = ctx.idle > 8 || ctx.calm || !ctx.pointerSeen, h = idle ? null : this.at(ctx.ndc), want = h ? this.v.copy(h) : this.v.set((tall ? this.eye : 0) + Math.sin(t * (tall ? 0.5 : 0.31)) * (tall ? 2.3 : 6.5), 0.7, -2.2 + Math.sin(t * 0.47) * 2.4);
     this.aim.x = damp(this.aim.x, want.x, 5, ctx.dt); this.aim.y = damp(this.aim.y, want.y, 5, ctx.dt); this.aim.z = damp(this.aim.z, want.z, 5, ctx.dt);
     const from = u.uTorch.value.copy(c.position).add(this.v.set(0.9, 0.55, -0.3).applyQuaternion(c.quaternion)), dir = u.uAim.value.copy(this.aim).sub(from), len = dir.length(); dir.normalize();
-    u.uTime.value = t; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
+    u.uTime.value = t; u.uCheap.value = ctx.lite; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
     this.beam.position.copy(from); this.beam.lookAt(this.aim); this.beam.scale.set(len * 0.16, len * 0.16, len + 1.5);
     // the awakening: light every letter before the first ones fall asleep again, and the whole name ignites
     let awake = 0; const pw = u.uPower.value, ap = this.v.copy(this.aim).project(c), ax = ap.x, ay = ap.y; for (const q of this.spots) { const sp = this.prev.set(q.at.x, q.top * 0.55, q.at.z).project(c); if (pw > 0.4 && Math.hypot((sp.x - ax) * ctx.aspect, sp.y - ay) < 0.26) q.lit = Math.min(1.6, q.lit + ctx.dt * 4); q.lit = Math.max(0, q.lit - ctx.dt / 15); if (q.lit > 0.45) awake++; }
@@ -176,7 +176,7 @@ export class Monument {
     const vel = this.prev.sub(g.position).negate(); if (vel.lengthSq() > 1e-10) { g.lookAt(this.v.copy(g.position).add(vel.normalize())); g.rotateY(-Math.PI / 2); } // nose (+x) along its path
     if (!this.echoed && age * 7.5 > g.position.distanceTo(this.v.set(u.uPing.value.x, u.uPing.value.y, u.uPing.value.z))) { this.echoed = true; this.echoAt = t; }
     const gu = g.material.uniforms; gu.uPh.value = t * 0.9; gu.uEcho.value = this.echoed && t - this.echoAt < 8 ? Math.exp(-(t - this.echoAt) * 0.32) * smooth(0, 0.35, t - this.echoAt) : 0;
-    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c);
+    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c); ctx.pals?.update(ctx, this.scene, c, 'play', this.cam.position.distanceTo(this.aim) * 0.8, smooth(0.04, 0.16, p));
   }
   render(ctx, stage, target) { stage.world(ctx.gl, this.scene, this.cam, target, { focus: this.cam.position.distanceTo(this.aim), aperture: 0.008, max: 0.005 }); }
 }

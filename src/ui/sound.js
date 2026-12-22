@@ -67,6 +67,16 @@ export class Sound {
     const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 900; f.Q.value = 1.2; g.gain.value = 0.5; n.buffer = b; n.connect(f).connect(g).connect(this.out); n.start(t);
   }
 
+  /** The little ones answer when you touch them: two quick rising bubbles of sound. */
+  chirp() {
+    if (!this.on) return;
+    const c = this.c, t = c.currentTime, f0 = 520 + Math.random() * 260;
+    for (const [d, m] of [[0, 1], [0.11, 1.34]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0 * m, t + d); o.frequency.exponentialRampToValueAtTime(f0 * m * 1.5, t + d + 0.13); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.16, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.3); o.connect(g).connect(this.out); o.start(t + d); o.stop(t + d + 0.32); }
+  }
+
+  /** Quiet while the tab is out of sight. */
+  hush(away) { if (this.c && this.on) { if (away) this.c.suspend(); else this.c.resume(); } }
+
   /** Turn the music down while a video with sound is playing. */
   duck(on) { if (this.on) this.out.gain.setTargetAtTime(on ? 0 : 0.5, this.c.currentTime, 0.4); }
 

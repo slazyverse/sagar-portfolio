@@ -20,17 +20,18 @@ export class Intro {
   }
 
   layout(ctx) {
-    const tall = ctx.aspect < 0.95;
+    const tall = ctx.aspect < 0.95, short = !tall && ctx.css < 520;
     this.cam.fov = tall ? 38 : 30; this.cam.aspect = ctx.aspect; this.cam.updateProjectionMatrix();
     const vh = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 9.9, vw = vh * ctx.aspect, px = ctx.H / vh;
     const longest = Math.max(...this.copy.headline.map((l) => l.length)) * 0.6, bodyLong = Math.max(...this.copy.body.map((l) => l.length)) * 0.6;
-    this.head.set(this.copy.headline, tall ? Math.min((vw * 0.84) / longest, vh * 0.12) : Math.min(0.82, (vw * 0.42) / longest), px);
-    this.body.set(this.copy.body, tall ? Math.min(0.2, (vw * 0.84) / bodyLong) : Math.max(0.08, Math.min(0.098, (vw * 0.27) / bodyLong)), px);
-    if (tall) Object.assign(this, { hx: this.head.left(-vw * 0.42), hy: vh * 0.272, bx: this.body.left(-vw * 0.42), by: -vh * 0.29, mx: 0.15, my: -vh * 0.012, ms: Math.min(1.1, vw * 0.29) });
-    else { const hy = vh * 0.14; Object.assign(this, { hx: this.head.left(-vw * 0.4), hy, bx: this.body.left(-vw * 0.4), by: hy - this.head.h / 2 + this.head.pad - vh * 0.06 - this.body.h / 2 + this.body.pad, mx: vw * 0.36, my: vh * 0.25, ms: Math.min(0.7, vw * 0.07) }); } // name and words on the left, your face in the middle, the mark up in the corner
+    const snug = tall ? clamp(ctx.css / 800, 0.78, 1) : 1, under = vh / 2 - 82 / (ctx.css / vh); // under: just below the menu
+    this.head.set(this.copy.headline, tall ? Math.min((vw * 0.84) / longest, vh * 0.086) * snug : Math.min(0.82, (vw * 0.42) / longest), px);
+    this.body.set(this.copy.body, tall ? Math.min(0.165, (vw * 0.84) / bodyLong) : Math.max(0.08, Math.min(short ? 0.165 : 0.098, (vw * 0.27) / bodyLong)), px);
+    if (tall) Object.assign(this, { hx: this.head.left(-vw * 0.42), hy: Math.min(vh * 0.285, under - this.head.h / 2 + this.head.pad), bx: this.body.left(-vw * 0.42), by: -vh * 0.30, mx: 0.15, my: -vh * 0.012, ms: Math.min(1.1, vw * 0.29) });
+    else { const hy = vh * (short ? 0.2 : 0.14); Object.assign(this, { hx: this.head.left(-vw * 0.4), hy, bx: this.body.left(-vw * 0.4), by: hy - this.head.h / 2 + this.head.pad - vh * (short ? 0.035 : 0.06) - this.body.h / 2 + this.body.pad, mx: vw * 0.36, my: vh * 0.25, ms: Math.min(0.7, vw * 0.07) }); } // name and words on the left, your face in the middle, the mark up in the corner
     // the face stands a little further back, between the name and the words; on a phone, large behind the name
-    const fz = -1.6, fh = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * (9 - fz), fw = fh * ctx.aspect, H = tall ? Math.min(fh * 0.38, fw * 0.9 * 656 / 440) : fh * 0.96;
-    this.face.u.uSize.value.set(H * 440 / 656, H); this.face.u.uFocus.value = 9 - fz; this.fc.set(tall ? 0 : fw * 0.13, tall ? fh * 0.005 : -fh * 0.02, fz); this.fdim = 1; this.tall = tall;
+    const fz = -1.6, fh = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * (9 - fz), fw = fh * ctx.aspect, H = tall ? Math.min(fh * 0.372, fw * 0.9 * 656 / 440) * (0.35 + 0.65 * snug) : fh * 0.96; this.short = short;
+    this.face.u.uSize.value.set(H * 440 / 656, H); this.face.u.uFocus.value = 9 - fz; this.fc.set(tall ? 0 : fw * 0.13, tall ? -fh * 0.03 : -fh * (short ? 0.07 : 0.02), fz); this.fdim = 1; this.tall = tall;
   }
 
   /** p: 0 as the section arrives, 1 as it leaves. */
@@ -40,7 +41,7 @@ export class Intro {
     const show = smooth(0.06, 0.34, p), drift = Math.sign(y) * Math.max(0, Math.abs(y) - 0.12) * 2.6;
     this.head.mesh.position.set(this.hx, this.hy + drift * 0.9, -0.9); this.body.mesh.position.set(this.bx, this.by + drift * 1.15, -0.9);
     this.head.update(ctx, show); this.body.update(ctx, show);
-    const g = this.mark; g.group.position.set(this.mx, this.my + drift * 0.55, 0); g.group.scale.setScalar(this.tall ? 0.0001 : this.ms); g.group.visible = !this.tall;
+    const g = this.mark; g.group.position.set(this.mx, this.my + drift * 0.55, 0); g.group.scale.setScalar(this.tall ? 0.0001 : this.ms); g.group.visible = !this.tall && !this.short;
     g.group.rotation.set(ctx.soft.y * -0.2 + 0.04, lerp(-1.5, 1.1, smooth(0, 1, p)) + Math.sin(t * 0.4) * 0.1 + ctx.soft.x * 0.3, 0);
     const o = (1 - smooth(0.02, 0.36, p)) * 0.4; g.ringA.rotation.set(o, 0, 0); g.ringB.rotation.set(-o, 0, 0); g.mark.rotation.y = Math.sin(t * 0.5) * 0.12;
     this.motes.update(ctx, p * 2); this.bg.update(ctx); { const am = this.bg.pass.uniforms.uAmb.value, l = am.r * 0.3 + am.g * 0.59 + am.b * 0.11; am.setRGB(l, l, l); }

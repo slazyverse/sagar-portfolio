@@ -57,7 +57,7 @@ export class Work {
       card.smear = clamp(Math.sin(w) * 1.6, -1, 1) * smooth(0.04, 0.5, d) * 0.5;
       g.scale.setScalar(this.scale * (1 + card.hover * 0.025));
       card.parts.forEach((m, k) => { m.renderOrder = Math.round((4 - back * 3) * 10) * 10 + k; });
-      card.clip.want(this.active && d < 1.7);
+      card.clip.want(this.active && d < (ctx.touch ? 0.75 : 1.7)); // a phone plays one film at a time
       const L = this.lamps[i]; L.at.copy(g.position).z -= 0.6; L.power = (0.45 + 1.0 * (1 - back) + 0.8 * card.hover) * (0.94 + 0.06 * Math.sin(t * 2.3 + i));
     });
     main.openAround(openings);
@@ -66,7 +66,7 @@ export class Work {
     const near = this.lamps.map((l, i) => [this.cards[i].d, l]).sort((a, b) => a[0] - b[0]).slice(0, 5).map((x) => x[1]);
     this.abyss.update(ctx, c, near, spin * RING.radius); this.t = ctx.time; this.bg.update(ctx);
     this.motes.mesh.position.set(c.position.x, 0, c.position.z - 8); this.motes.update(ctx, 0, DIST, 0);
-    this.hovered = canHover ? this.pick(ctx.ndc) : -1;
+    ctx.pals?.update(ctx, this.back, c, 'work', DIST * 0.97, enter * (1 - z)); this.hovered = canHover ? this.pick(ctx.ndc) : -1;
   }
 
   /** A press in open water sends a ring of light through the plankton. */

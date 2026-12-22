@@ -49,7 +49,7 @@ export class Timeline {
 
     // the milestones: a title and a few lines in the road; the year itself is the counter
     const years = items.map((it) => it.year), numeric = years.every((y) => /^\d+$/.test(y) && y.length === years[0].length); this.numeric = numeric; this.years = years.map(Number);
-    this.marks = items.map((it, i) => { const m = { z: -(2 + i * EVERY) * L + 0.4, year: new Label({ gain: 1, weight: 400, pad: 0.2, sharp: true }), title: new Label({ gain: 0.85, pad: 0.4, sharp: true }), text: new Label({ gain: 0.62, leading: 1.5, pad: 1, sharp: true }) }; this.world.add(m.title.mesh, m.text.mesh); if (!numeric) this.world.add(m.year.mesh); return m; });
+    this.marks = items.map((it, i) => { const m = { z: -(2 + i * EVERY) * L + 0.4, year: new Label({ gain: 1, weight: 400, pad: 0.2, sharp: true }), title: new Label({ gain: 1, pad: 0.4, sharp: true }), text: new Label({ gain: 0.82, leading: 1.5, pad: 1, sharp: true }) }; this.world.add(m.title.mesh, m.text.mesh); if (!numeric) this.world.add(m.year.mesh); return m; });
     const dc = document.createElement('canvas'); dc.width = 10 * 128; dc.height = 176; const dg = dc.getContext('2d'); dg.fillStyle = '#fff'; dg.textAlign = 'center'; dg.textBaseline = 'middle'; dg.font = '400 150px "Kode Mono", monospace';
     for (let d = 0; d < 10; d++) dg.fillText(String(d), d * 128 + 64, 92);
     const dt = new THREE.CanvasTexture(dc); dt.anisotropy = 8; this.digitGeo = new THREE.PlaneGeometry(1, 1);
@@ -78,13 +78,15 @@ export class Timeline {
           vec3 r=textureLod(tR,uv+n*vec2(1.,2.2),mix(3.4,.4,max(pool,smoothstep(.05,.3,length(rn))))).rgb;vec3 c=vec3(.014,.0145,.015)*(.5+b.z)*(.4+uLit*1.2)*exp(-dist*.05)+r*mix(.20+F*.5,.50+F*.5,max(pool,.6*smoothstep(.0,.2,length(rn))));
           c+=uLit*crest*.05;gl_FragColor=vec4(c*exp(-dist*.012),1.);}`,
     })); this.floor.frustumCulled = false; this.scene.add(this.floor);
+    // a soft shadow behind the words, so they read against any light
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uOp: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vUv;uniform float uOp;void main(){vec2 q=abs(vUv*2.-1.);float a=smoothstep(1.,.3,q.x)*smoothstep(1.,.25,q.y);gl_FragColor=vec4(vec3(.004,.007,.009),a*uOp);}' })); this.shade.layers.set(1); this.shade.renderOrder = -2; this.scene.add(this.shade);
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLOOR); this.hit = new THREE.Vector3(); this.lastRip = new THREE.Vector3(99, 0, 99); this.nextDrip = 1;
     this.warm = new THREE.Color(1, 0.66, 0.36); this.cool = new THREE.Color(0.5, 0.8, 1); this.era = items.map((_, i) => new THREE.Color(ERA[i % ERA.length])); this.eraNow = new THREE.Color(); this.arrived = -1; this.cascade = -99;
   }
 
   layout(ctx) {
     const tall = (this.tall = ctx.aspect < 0.95); this.cam.aspect = ctx.aspect; this.cam.fov = this.baseFov = tall ? 66 : 50; this.cam.updateProjectionMatrix(); const vh = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 4.2, px = ctx.H / vh, vw = vh * ctx.aspect;
-    this.marks.forEach((m, i) => { const it = this.items[i], lim = (this.lim = Math.min(3.4, vw * 0.82)), ll = Math.max(...it.text.map((l) => l.length)) * 0.6; m.year.set([it.year], Math.min(tall ? 0.6 : 0.7, lim / (it.year.length * 0.6)), px * 1.3); m.title.set([it.title.toUpperCase()], Math.min(0.135, lim / (it.title.length * 0.6)), px * 1.3); m.text.set(it.text, Math.min(0.084, lim / ll), px * 1.4); });
+    this.marks.forEach((m, i) => { const it = this.items[i], lim = (this.lim = Math.min(3.4, vw * 0.82)), ll = Math.max(...it.text.map((l) => l.length)) * 0.6; m.year.set([it.year], Math.min(tall ? 0.6 : 0.7, lim / (it.year.length * 0.6)), px * 1.3); const u = ctx.css / vh; m.te = Math.min(Math.max(tall ? 0.16 : 0.135, 15 / u), lim / (it.title.length * 0.6)); m.xe = Math.min(Math.max(tall ? 0.1 : 0.084, 11.5 / u), lim / ll); m.title.set([it.title.toUpperCase()], m.te, px * 1.3); m.text.set(it.text, m.xe, px * 1.4); });
     this.em = Math.min(tall ? 0.6 : 0.7, this.lim / (this.years.length ? String(this.years[0]).length * 0.6 : 2.4));
   }
 
@@ -95,7 +97,7 @@ export class Timeline {
 
   /** p: 0..1 through the section. */
   update(ctx, { p }) {
-    const t = ctx.time, dt = ctx.dt, c = this.cam, n = this.items.length, s = clamp((p - A0) / (A1 - A0)) * (n - 1), i = Math.round(s), f = s - i, at = i + (Math.sign(f) * Math.pow(Math.abs(f) * 2, 2.1)) / 2; this.near = i;
+    const t = ctx.time, dt = ctx.dt, c = this.cam, n = this.items.length, s = clamp((p - A0) / (A1 - A0)) * (n - 1), i = Math.round(s), f = s - i, at = i + (Math.sign(f) * Math.pow(Math.abs(f) * 2, this.tall ? 3.4 : 2.7)) / 2; this.near = i;
     const stop = (k) => -(2 + k * EVERY) * L + 4.6, z = p < A0 ? lerp(5, stop(0), smooth(0, A0, p)) : p > A1 ? lerp(stop(n - 1), stop(n - 1) - 9, smooth(A1, 1, p) ** 1.5) : lerp(stop(0), stop(n - 1), at / Math.max(1, n - 1));
     // travelling fast is travelling through time: the arches smear, light rushes along the walls, the view opens a little
     const speed = this.lastZ === undefined ? 0 : Math.abs(z - this.lastZ) / Math.max(dt, 1e-3); this.lastZ = z; this.warp = damp(this.warp ?? 0, ctx.calm ? 0 : clamp((speed - 1.2) / 14), speed > (this.warpV ?? 0) ? 5 : 2.2, dt); this.warpV = speed; this.uWarp.value = this.warp;
@@ -112,11 +114,11 @@ export class Timeline {
       col.copy(m ? this.era[ei(k)] : this.cool).lerp(this.eraNow, m ? 0 : 0.12).multiplyScalar(on * strike * (m ? 1.25 : 0.5) + wave * on); if (Math.abs(d) < 8) this.floor.material.uniforms.uLit.value.add(col);
       this.run.value[k] = k === home ? t - this.cascade : 99;
     });
-    this.marks.forEach((m, k) => { const d = m.z - z, vis = smooth(-13.5, -8, d) * smooth(-1.0, -2.2, d); const x = this.tall ? -this.lim / 2 : -1.55; m.year.mesh.position.set(m.year.left(x), 0.42, m.z); m.title.mesh.position.set(m.title.left(x + 0.02), -0.02, m.z); m.text.mesh.position.set(m.text.left(x + 0.03), -0.14 - m.text.h / 2 + m.text.pad * 0.6, m.z); m.year.update(ctx, vis); m.title.update(ctx, vis); m.text.update(ctx, vis); });
+    this.marks.forEach((m, k) => { const d = m.z - z, vis = smooth(-13.5, -8, d) * smooth(-1.0, -2.2, d); const x = this.tall ? -this.lim / 2 : -1.55; m.year.mesh.position.set(m.year.left(x), 0.42, m.z); const low = -0.02 - Math.max(0, (m.te ?? 0.135) - 0.135) * 0.8; m.title.mesh.position.set(m.title.left(x + 0.02), low, m.z); m.text.mesh.position.set(m.text.left(x + 0.03), low - m.te * 0.89 - m.text.h / 2 + m.text.pad * (0.35 + 0.02 / m.xe), m.z); m.year.update(ctx, vis); m.title.update(ctx, vis); m.text.update(ctx, vis); });
 
     // the year counter: it rolls forward as you travel, the digits carrying over like an odometer
     if (this.digits.length) {
-      const k0 = clamp(Math.floor(at), 0, n - 1), k1 = clamp(k0 + 1, 0, n - 1), Y = lerp(this.years[k0], this.years[k1], clamp(at - k0)), em = this.em ?? 0.7, D = 4.6, show = smooth(A0 * 0.35, A0 * 0.9, p) * (1 - smooth(A1 + 0.04, A1 + 0.12, p));
+      const k0 = clamp(Math.floor(at), 0, n - 1), k1 = clamp(k0 + 1, 0, n - 1), Y = lerp(this.years[k0], this.years[k1], smooth(0.18, 0.82, clamp(at - k0))), em = this.em ?? 0.7, D = 4.6, show = smooth(A0 * 0.35, A0 * 0.9, p) * (1 - smooth(A1 + 0.04, A1 + 0.12, p));
       const x0 = this.tall ? -this.lim / 2 : -1.55, wd = em * 0.6, v = new THREE.Vector3();
       this.digits.forEach((m, j) => {
         const pw = 10 ** (this.digits.length - 1 - j), val = pw === 1 ? Y : Math.floor(Y / pw) + Math.max(0, (Y % pw) - (pw - 1)), u = m.material.uniforms, was = u.uV.value;
@@ -129,13 +131,13 @@ export class Timeline {
     const W = this.floor.material.uniforms; W.uTime.value = t;
     if (ctx.pointerSeen && !ctx.overUI && p > 0.05 && p < 0.97) { this.ray.setFromCamera(ctx.ndc, c); if (this.ray.ray.intersectPlane(this.plane, this.hit) && this.hit.distanceTo(this.lastRip) > 0.35 && t - (this.ripAt ?? 0) > 0.12) { this.ripple(this.hit.x, this.hit.z, 0.55, t); this.lastRip.copy(this.hit); this.ripAt = t; } }
     if (t > this.nextDrip && !ctx.calm) { this.ripple((Math.random() - 0.5) * 1.6, z - 2.5 - Math.random() * 7, 0.7, t); this.nextDrip = t + 0.7 + Math.random() * 1.6; }
-    const su = this.streaks.material.uniforms; su.uZ.value = z; su.uA.value.copy(this.cool).lerp(this.eraNow, 0.4); su.uB.value.copy(this.eraNow);
-    this.motes.mesh.position.z = z - 4; this.motes.update(ctx, t * 0.01, 4.4); this.mat.uniforms.uTime.value = t; this.mat.uniforms.uLite.value = ctx.lite;
+    const su = this.streaks.material.uniforms; su.uZ.value = z; su.uA.value.copy(this.cool).lerp(this.eraNow, 0.4); su.uB.value.copy(this.eraNow); { const m = this.marks[i], U = this.shade.material.uniforms, on = clamp(1 - Math.abs(f) * 3.2) * smooth(A0 * 0.5, A0, p) * (1 - smooth(A1 + 0.02, A1 + 0.1, p)); U.uOp.value = on * 0.62; this.shade.visible = on > 0.01; const w = Math.max(m.title.w, m.text.w) + 0.5, x = (this.tall ? -this.lim / 2 : -1.55) - 0.45; this.shade.scale.set(w, m.te + m.text.h + 1.15, 1); this.shade.position.set(x + w / 2, m.text.mesh.position.y + 0.45, m.z - 0.02); }
+    this.motes.mesh.position.z = z - 4; this.motes.update(ctx, t * 0.01, 4.4); this.mat.uniforms.uTime.value = t; this.mat.uniforms.uCheap.value = this.mat.uniforms.uLite.value = ctx.lite;
   }
   render(ctx, stage, target) {
     const { gl } = ctx, w = ctx.w >> (1 + ctx.lite), h = ctx.h >> (1 + ctx.lite); if (this.refl.width !== w || this.refl.height !== h) this.refl.setSize(w, h);
-    this.floor.visible = false; this.digits.forEach((m) => { m.visible = false; }); this.world.scale.y = -1; this.world.position.y = 2 * FLOOR; this.world.updateMatrixWorld(true); gl.setRenderTarget(this.refl); gl.clear(); this.cam.layers.enable(1); gl.render(this.scene, this.cam); this.cam.layers.set(0);
-    this.world.scale.y = 1; this.world.position.y = 0; this.world.updateMatrixWorld(true); this.floor.visible = true; this.digits.forEach((m) => { m.visible = true; }); const u = this.floor.material.uniforms; u.uRes.value.set(ctx.w, ctx.h); u.uCam.value.copy(this.cam.position);
+    this.floor.visible = false; this.digits.forEach((m) => { m.visible = false; }); const sv = this.shade.visible; this.shade.visible = false; this.world.scale.y = -1; this.world.position.y = 2 * FLOOR; this.world.updateMatrixWorld(true); gl.setRenderTarget(this.refl); gl.clear(); this.cam.layers.enable(1); gl.render(this.scene, this.cam); this.cam.layers.set(0);
+    this.world.scale.y = 1; this.world.position.y = 0; this.world.updateMatrixWorld(true); this.floor.visible = true; this.shade.visible = sv; this.digits.forEach((m) => { m.visible = true; }); const u = this.floor.material.uniforms; u.uRes.value.set(ctx.w, ctx.h); u.uCam.value.copy(this.cam.position);
     stage.world(gl, this.scene, this.cam, target, { focus: 4.4, aperture: 0.022, max: 0.009, text: true });
   }
 }

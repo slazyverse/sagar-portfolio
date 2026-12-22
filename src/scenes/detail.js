@@ -6,9 +6,9 @@ const chamfer = `float cham(vec2 p,vec2 b,float c){p=abs(p)-b;return max(max(p.x
 
 /** Project page: the video is a sheet of particles the pointer can break apart. Units are screen heights. */
 export class Detail {
-  constructor(q) {
+  constructor(q, gl) {
     const [W, H] = q.sheet;
-    this.state = new PingPong(W, H, { type: THREE.FloatType }); // xy = how far each grain is from home, zw = its velocity
+    this.state = new PingPong(W, H); // half floats: iPhones and many Android chips can't smooth full ones. xy = how far each grain is from home, zw = its velocity
     this.cam = new THREE.OrthographicCamera(-1, 1, 0.5, -0.5, -10, 10); this.scene = new THREE.Scene();
     const s = (this.u = {
       tS: { value: null }, tV: { value: null }, tSoft: { value: null }, tFluid: { value: null }, uC: { value: new THREE.Vector2() }, uSz: { value: new THREE.Vector2(1, 0.56) },
@@ -71,9 +71,10 @@ export class Detail {
   }
 
   layout(ctx) {
-    const a = ctx.aspect, tall = a < 0.95, w = tall ? a * 0.92 : Math.min(a * 0.52, 1.16);
+    const a = ctx.aspect, tall = a < 0.95, short = !tall && ctx.css < 520, w = tall ? a * 0.92 : Math.min(a * (short ? 0.46 : 0.52), 1.16);
     this.cam.left = -a / 2; this.cam.right = a / 2; this.cam.updateProjectionMatrix();
-    this.u.uSz.value.set(w, (w * 9) / 16); this.u.uC.value.set(tall ? 0 : a > 1.3 ? 0.03 : 0.06, tall ? 0.17 : 0.035);
+    this.u.uSz.value.set(w, (w * 9) / 16); this.u.uC.value.set(tall ? 0 : a > 1.3 ? 0.03 : 0.06, tall ? 0.5 - (w * 9) / 32 - 84 / ctx.css : 0.035); if (short) this.u.uC.value.x = a / 2 - w / 2 - 24 / ctx.css;
+    document.documentElement.style.setProperty('--picture', `${Math.round((0.5 - this.u.uC.value.y + (w * 9) / 32) * ctx.css)}px`);
   }
 
   open(project, clip) { this.u.tV.value = clip.texture; this.u.uAccent.value.set(project.accent); this.kick = 1; }

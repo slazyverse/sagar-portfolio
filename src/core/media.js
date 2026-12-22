@@ -3,6 +3,11 @@ import { Pass, rt } from './pass.js';
 
 const loader = new THREE.TextureLoader();
 
+let peek;
+function hasPicture(video) {
+  try { peek ??= Object.assign(document.createElement('canvas'), { width: 4, height: 4 }).getContext('2d', { willReadFrequently: true }); peek.clearRect(0, 0, 4, 4); peek.drawImage(video, 0, 0, 4, 4); return peek.getImageData(1, 1, 1, 1).data[3] > 0; } catch { return true; }
+}
+
 /** A looping muted video as a texture. Shows its still image first, only downloads when asked, and only plays while something on screen needs it. */
 export class Clip {
   constructor(src, poster) {
@@ -10,7 +15,8 @@ export class Clip {
     Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'none', crossOrigin: 'anonymous' }); v.setAttribute('playsinline', '');
     this.src = src; this.wanted = false; this.live = false;
     this.movie = new THREE.VideoTexture(v); this.movie.colorSpace = THREE.NoColorSpace; this.movie.generateMipmaps = false; this.movie.minFilter = THREE.LinearFilter; // shaders decode to linear themselves
-    v.addEventListener('timeupdate', () => { this.live = true; }, { once: true });
+    // Some phones say a film is playing but hand over empty frames. Only switch from the still once there is a real picture.
+    const seen = () => { if (!hasPicture(v)) return; this.live = true; v.removeEventListener('timeupdate', seen); }; v.addEventListener('timeupdate', seen);
     this.ready = poster ? new Promise((done) => { this.still = loader.load(poster, done, undefined, done); this.still.colorSpace = THREE.NoColorSpace; this.still.generateMipmaps = false; this.still.minFilter = THREE.LinearFilter; }) : Promise.resolve();
   }
   get texture() { return this.live || !this.still ? this.movie : this.still; }

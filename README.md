@@ -60,6 +60,9 @@ You're not alone on the way down. Wherever there's open water you'll meet **Lumi
 </tr>
 </table>
 
+<img src="docs/media/11-phone.jpg" alt="The same dive on a phone: the reef, a project card, skills, the tunnel and the ending, with Lumi in the water" width="100%">
+<sub><b>On a phone.</b> Every place has its own layout, and the Lumi come along.</sub>
+
 ## Projects inside
 
 | Project | What it is | My part |

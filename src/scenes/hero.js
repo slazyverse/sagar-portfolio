@@ -51,7 +51,7 @@ export class Hero {
       lerp(ctx.ndc.y * vh * 0.5 + cam.position.y, Math.sin(t * 0.83) * 1.25 - 0.1, auto), 0.2);
     this.keep.r = s * 1.1; this.streaks.update(ctx, this.target, smooth(0.3, 0.6, p) * 0.9, this.keep); this.streaks.material.uniforms.uOp.value = smooth(0.5, 1, i);
     this.motes.update(ctx, p * 1.6); this.motes.material.uniforms.uGain.value = smooth(0.1, 1, i); this.bg.update(ctx);
-    this.bg.pass.uniforms.uGain.value = smooth(0, 0.8, i); if (i > 0.9) ctx.visitors?.update(ctx, this.back, cam); ctx.octopuses?.update(ctx, this.back, cam, 'hero', 6.6, smooth(0.35, 0.9, i) * smooth(1.35, 1.1, p));
+    this.bg.pass.uniforms.uGain.value = smooth(0, 0.8, i); if (i > 0.9) ctx.visitors?.update(ctx, this.back, cam);
   }
 
   render(ctx, stage, target) {

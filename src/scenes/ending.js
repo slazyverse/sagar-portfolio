@@ -37,10 +37,10 @@ export class Ending {
     const hand = ctx.pointerSeen && !ctx.overUI && ctx.idle < 3 ? 1 : 0; this.ray.setFromCamera(ctx.ndc, cam); if (this.ray.ray.intersectPlane(this.plane, this.hit)) this.lure.copy(this.hit);
     if (!hand) this.lure.set(Math.sin(t * 0.21) * vw * 0.3, Math.sin(t * 0.33) * vh * 0.2 - vh * 0.1, 0);
     this.swarm.update(ctx, { form, lure: this.lure, hand: hand ? 1 : 0.35, focus: cam.position.length() });
-    this.swarm.u.uGain.value = 1 + burst * 0.8;
+    this.swarm.u.uGain.value = (1 + burst * 0.8) * (1 - 0.65 * (ctx.danger ?? 0)); // even the plankton put out their lights
 
     const auto = smooth(2.2, 3.6, ctx.idle); this.target.set(lerp(ctx.ndc.x * vw * 0.5, Math.sin(t * 0.5) * Math.min(2.8, vw * 0.4), auto), lerp(ctx.ndc.y * vh * 0.5, Math.sin(t * 0.83) * 1.2 + y * 0.5, auto), 0.2); this.keep.y = y; this.keep.r = s * 1.1;
-    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam); ctx.octopuses?.update(ctx, this.back, cam, 'end', 8.2, smooth(0.02, 0.2, p));
+    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam);
   }
   render(ctx, stage, target) { this.mark.update(ctx, stage, 0.1); stage.layers(ctx.gl, this.cam, target, { back: this.back, glass: this.glass, front: this.front }); }
 }

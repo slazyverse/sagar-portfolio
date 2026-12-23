@@ -23,7 +23,6 @@ import { Timeline } from './scenes/timeline.js';
 import { Monument } from './scenes/monument.js';
 import { Ending } from './scenes/ending.js';
 import { Visitors } from './objects/visitors.js';
-import { Octopuses } from './objects/octopus.js';
 import { Loader } from './ui/loader.js';
 import { Panel, el } from './ui/panel.js';
 import { Chat } from './ui/chat.js';
@@ -111,7 +110,7 @@ async function start() {
   // What the first three places need. The deeper ones load while you look around; see `deeper`.
   const jobs = { face: portraitData(['media/face_a.jpg', 'media/face_b.jpg']), studio: panorama(gl, `${M}env_studio.exr`), turtle: solid('turtle'), dolphin: solid('dolphin') };
   for (const w of ['400', '500', '600', '700']) jobs[`font${w}`] = document.fonts.load(`${w} 20px "Kode Mono"`); jobs.reel = reel.ready; clips.forEach((c, i) => { jobs[`still${i}`] = c.ready; });
-  const names = Object.keys(jobs); let done = 0; loader.target = 0.05; await Promise.all(names.map(async (k) => { As[k] = await jobs[k]; loader.target = 0.05 + 0.7 * (++done / names.length); })); ctx.assets = As; ctx.visitors = new Visitors(As); ctx.octopuses = new Octopuses(As, small ? 2 : 3);
+  const names = Object.keys(jobs); let done = 0; loader.target = 0.05; await Promise.all(names.map(async (k) => { As[k] = await jobs[k]; loader.target = 0.05 + 0.7 * (++done / names.length); })); ctx.assets = As; ctx.visitors = new Visitors(As, { small }); ctx.dread = () => sound.dread();
 
   const breathe = () => new Promise((r) => setTimeout(r, 0)), scenes = {}, light = (name, keys) => lightmaps(gl, keys.map((k) => `${M}${name}_${k}${half()}.webp`));
   const make = { hero: () => new Hero(As, q), intro: () => new Intro(As, content.intro, q), work: () => new Work(As, content.projects, clips, q), studio: () => new Chamber(As, q), skills: () => new Skills(As, content.skills.groups, q), build: () => new Showcase(As, content.build, q), story: () => new Timeline(As, content.story.items, q), play: () => new Monument(As, q), end: () => new Ending(As, q) };
@@ -160,7 +159,7 @@ async function start() {
   const watch = () => { if (player.open) return; clips[0].want(false); const big = Math.max(screen.width, screen.height); movie.src = (big >= 1200 && big * devicePixelRatio >= 2200) || !content.about.card ? content.about.video : content.about.card; player.showModal(); sound.duck(true); movie.play().catch(() => {}); };
   player.querySelector('.x').addEventListener('click', () => player.close()); player.addEventListener('close', () => { movie.pause(); sound.duck(false); if (state.project === 0) clips[0].want(true); });
   const panel = new Panel($('#panel'), content, { pick: (i) => open(i), close: () => close(), next, play: watch, finish: (i) => scenes.build.setFinish(i), get finishes() { return scenes.build.finishes; }, touch, keys: () => keys.focus({ preventScroll: true }), calm });
-  new Chat($('#chat'), content.chat, { go: goTo, calm, summon: (k) => { if (k === 'octopus') ctx.octopuses.call(ctx.time); else ctx.visitors.call(k); if (['intro', 'studio', 'story'].includes(here) || state.project >= 0) goTo('skills'); } }); // eslint-disable-line no-new
+  new Chat($('#chat'), content.chat, { go: goTo, calm, summon: (k) => { ctx.visitors.call(k); if (['intro', 'studio', 'story'].includes(here) || (k === 'shark' && here === 'work') || state.project >= 0) goTo('skills'); } }); // eslint-disable-line no-new
   { const C = content.contact; $('#contact').append(el('p', { className: 'kicker', textContent: C.kicker }), el('h2', { textContent: C.headline }), el('a', { className: 'mail', href: `mailto:${C.email}`, textContent: C.email }), el('ul', {}, ...C.links.map((l) => el('li', {}, l.url ? el('a', { href: l.url, target: '_blank', rel: 'noopener', textContent: l.label }) : el('span', { textContent: l.label }))), el('li', {}, el('button', { type: 'button', textContent: C.top, onclick: () => glide(0) })))); if (C.credit) { const c = el('p', { className: 'credit' }); c.innerHTML = '<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7.8"/><path d="M3.4-4H-1.4L-3.4-2.5v1.2L3.4 1.3v1.2L1.4 4h-4.8"/></svg>'; c.append(C.credit); $('#contact').append(c); } }
 
   // A phone may take the graphics away while the page is in the background: start fresh when it comes back, at the same place.
@@ -176,7 +175,7 @@ async function start() {
   addEventListener('pointerdown', (e) => { from(e); if (finger) { setPointer(e); fluid.last.copy(ctx.pointer); moved = true; } if (!ui(e)) down = { x: e.clientX, far: 0 }; }); // a finger lands, it doesn't sweep across
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => setTimeout(() => { down = null; }));
   addEventListener('click', (e) => {
-    if (loading || ui(e) || player.open) return; setPointer(e); if (state.project < 0 && ctx.octopuses.boop(ctx)) { sound.chirp(); return; } if (state.project >= 0) { if (state.project === 0 && !state.busy && detail.over(ctx)) watch(); return; }
+    if (loading || ui(e) || player.open) return; setPointer(e); if (state.project >= 0) { if (state.project === 0 && !state.busy && detail.over(ctx)) watch(); return; }
     if (here === 'intro') { scenes.intro.poke(ctx.ndc, ctx.time); sound.note(ctx.pointer.x); } else if (here === 'story') { scenes.story.poke(ctx.ndc, ctx.time); sound.note(ctx.pointer.x); } else if (here === 'end') { scenes.end.poke(ctx.ndc, ctx.time); sound.ping(); } else if (here === 'skills') { scenes.skills.poke(ctx.ndc); sound.note(ctx.pointer.x); } else if (here === 'work') { const i = work.pick(ctx.ndc); if (i >= 0) open(i); else { work.poke(ctx.ndc); sound.note(ctx.pointer.x); } } else if (here === 'studio') { scenes.studio.poke(ctx.ndc); sound.note(ctx.pointer.x); } else if (here === 'play') { scenes.play.poke(ctx.ndc, ctx.time); sound.ping(); } else if (here === 'build' && scenes.build.live && !(down?.far > 0.01) && scenes.build.tap(ctx.ndc)) sound.click();
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { close(); } if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,button,a')) return; if (here === 'build' && scenes.build.type(e)) { sound.click(); if (!/^(Arrow|Page|End|Home|Tab|F\d)/.test(e.code)) e.preventDefault(); } });
@@ -196,7 +195,7 @@ async function start() {
     fluid.update(gl, ctx.dt, ctx.pointer, ctx.aspect, calm ? 0 : 1); ctx.fluid = fluid.texture;
 
     let i = ids.length - 1; while (i > 0 && s < T[ids[i]]) i--; const id = ids[i], w = i ? clamp(s - T[id]) : 1, prevId = w < 1 ? ids[i - 1] : null; here = w > 0.55 || !prevId ? id : prevId;
-    const on = (k) => k === id || k === prevId, inDetail = state.lens > 0, worldOn = state.lens < 1, useReel = on('hero') || on('end'); ctx.here = here; quality.at(id);
+    const on = (k) => k === id || k === prevId, inDetail = state.lens > 0, worldOn = state.lens < 1, useReel = on('hero') || on('end'); ctx.here = here; ctx.host = scenes[here].cam; ctx.visitors.settle(ctx); comp.grade.uniforms.uDread.value = ctx.danger * (inDetail ? 0 : 1); quality.at(id);
     reel.want(useReel); work.active = on('work') && state.project < 0; if (!on('work') && state.project < 0) clips.forEach((c) => c.want(false));
     const often = ctx.lite > 1 ? 3 : 1; if (useReel && frames % often === 0) reelSoft.update(gl, reel); const src = state.project >= 0 ? clips[state.project] : on('work') ? clips[work.near] : null; if (src && frames % (often + 1) === 0) detailSoft.update(gl, src, 1.2);
 
@@ -255,7 +254,7 @@ async function start() {
   // The deeper places: fetched, built and compiled one by one while you look around, at moments when nothing is moving.
   (async () => {
     const rest = ids.slice(3), fetchAll = (id) => Promise.all(Object.entries(needs[id] ?? {}).map(async ([k, f]) => { As[k] ??= await f(); })); // The opening gets the machine to itself. Meanwhile the next place's files travel, but nothing is unpacked yet.
-    for (const f of ['chamber.glb', 'chamber_lod.bin', ...['sky', 'screen', 'lamps'].map((k) => `chamber_${k}${half()}.webp`)]) fetch(M + f, { priority: 'low' }).catch(() => {}); await new Promise((r) => setTimeout(r, 2600)); let ahead = fetchAll(rest[0]);
+    for (const f of ['chamber.glb', 'chamber_lod.bin', ...['sky', 'screen', 'lamps'].map((k) => `chamber_${k}${half()}.webp`)]) fetch(M + f, { priority: 'low' }).catch(() => {}); await new Promise((r) => setTimeout(r, 2600)); solid('shark').then((g) => ctx.visitors.meet(g)).catch(() => {}); let ahead = fetchAll(rest[0]);
     const quiet = async (id) => { const t = performance.now(); while (performance.now() - t < 2500 && state.s < T[id] - 3 && (vel > 0.03 || ctx.idle < 0.3 || state.busy || loading)) await new Promise((r) => setTimeout(r, 80)); };
     for (const [i, id] of rest.entries()) {
       await ahead; ahead = rest[i + 1] ? fetchAll(rest[i + 1]) : null; await quiet(id); building = true; scenes[id] = make[id](); layouts.push(scenes[id]); await breathe(); scenes[id].layout?.(ctx); scenes[id].ease?.(ctx.lite); await prepare(id); building = false; limit = rest[i + 1] ? T[rest[i + 1]] - 0.001 : T.total;

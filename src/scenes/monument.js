@@ -21,7 +21,7 @@ export class Monument {
     this.wake = new PingPong(256, 160, { type: THREE.HalfFloatType });
     const u = (this.u = {
       tL: { value: A.monumentLight }, tNoise: { value: A.noise }, tWake: { value: null }, uTime: { value: 0 }, uCheap: { value: 0 }, uDt: { value: 0.016 }, uTop: { value: new THREE.Color(0.042, 0.078, 0.12) }, uSky: { value: new THREE.Color(0.011, 0.026, 0.04) }, uRim: { value: new THREE.Color(0.034, 0.12, 0.18) }, uIgnite: { value: 0 }, uIgniteAt: { value: -99 }, uCentre: { value: new THREE.Vector2(0, -2.2) },
-      uTorch: { value: new THREE.Vector3() }, uAim: { value: new THREE.Vector3(0, 0, -1) }, uTorchC: { value: new THREE.Color(1, 0.9, 0.75) }, uPower: { value: 0 }, uPing: { value: new THREE.Vector4(0, 0, 0, -99) }, uWater: { value: new THREE.Color(0.006, 0.02, 0.028) }, uH: { value: 1000 },
+      uTorch: { value: new THREE.Vector3() }, uAim: { value: new THREE.Vector3(0, 0, -1) }, uTorchC: { value: new THREE.Color(1, 0.9, 0.75) }, uPower: { value: 0 }, uPing: { value: new THREE.Vector4(0, 0, 0, -99) }, uWater: { value: new THREE.Color(0.006, 0.02, 0.028) }, uH: { value: 1000 }, uDanger: { value: 0 },
     });
     const torch = `uniform vec3 uTorch,uAim,uTorchC;uniform float uPower,uTime;uniform vec4 uPing;uniform sampler2D tWake;
       float cone(vec3 w,out vec3 l,out float d){vec3 v=w-uTorch;d=length(v);l=-v/d;return (smoothstep(.935,.985,dot(v/d,uAim))+smoothstep(.85,.96,dot(v/d,uAim))*.05)*uPower/(1.+d*d*.0035);}
@@ -134,8 +134,8 @@ export class Monument {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(I), 6, 1); geo.setAttribute('aI', new THREE.InterleavedBufferAttribute(buf, 4, 0)); geo.setAttribute('aJ', new THREE.InterleavedBufferAttribute(buf, 2, 4)); geo.instanceCount = I.length / 6;
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: u, side: THREE.DoubleSide,
-      vertexShader: `attribute vec2 aT;attribute vec4 aI;attribute vec2 aJ;varying vec3 vW,vP;varying vec2 vT;varying float vHide;${torch}
-        void main(){float s=aI.w,hide=clamp(woke(aI.xyz).g*1.3,0.,1.);hide=hide*hide*(3.-2.*hide);vHide=hide;vec3 p=position;float c=cos(aJ.y),sn=sin(aJ.y);p.xz=mat2(c,-sn,sn,c)*p.xz;
+      vertexShader: `uniform float uDanger;attribute vec2 aT;attribute vec4 aI;attribute vec2 aJ;varying vec3 vW,vP;varying vec2 vT;varying float vHide;${torch}
+        void main(){float s=aI.w,hide=clamp(max(woke(aI.xyz).g*1.3,uDanger*1.6-aJ.x*.5),0.,1.);hide=hide*hide*(3.-2.*hide);vHide=hide;vec3 p=position;float c=cos(aJ.y),sn=sin(aJ.y);p.xz=mat2(c,-sn,sn,c)*p.xz;
           if(aT.x>.5){float v=aT.y;p.xz*=(1.-hide*.92)*(1.+.12*sin(uTime*1.2+aJ.y*5.+v*3.));p.y=mix(p.y,.7,hide)-hide*.3;p.x+=sin(uTime*.9+aJ.y+v*2.)*.05*v*(1.-hide);}   // the plume folds away into the tube
           else p.y*=.75+.5*aJ.x;
           vec3 w=aI.xyz+p*s;vW=w;vT=aT;vec4 v=viewMatrix*vec4(w,1.);vP=v.xyz;gl_Position=projectionMatrix*v;}`,
@@ -164,7 +164,7 @@ export class Monument {
     const idle = ctx.idle > 8 || ctx.calm || !ctx.pointerSeen, h = idle ? null : this.at(ctx.ndc), want = h ? this.v.copy(h) : this.v.set((tall ? this.eye : 0) + Math.sin(t * (tall ? 0.5 : 0.31)) * (tall ? 2.3 : 6.5), 0.7, -2.2 + Math.sin(t * 0.47) * 2.4);
     this.aim.x = damp(this.aim.x, want.x, 5, ctx.dt); this.aim.y = damp(this.aim.y, want.y, 5, ctx.dt); this.aim.z = damp(this.aim.z, want.z, 5, ctx.dt);
     const from = u.uTorch.value.copy(c.position).add(this.v.set(0.9, 0.55, -0.3).applyQuaternion(c.quaternion)), dir = u.uAim.value.copy(this.aim).sub(from), len = dir.length(); dir.normalize();
-    detail(this.ruins.geometry, ctx.lite); u.uTime.value = t; u.uCheap.value = ctx.lite; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
+    detail(this.ruins.geometry, ctx.lite); u.uTime.value = t; u.uDanger.value = ctx.danger ?? 0; u.uCheap.value = ctx.lite; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
     this.beam.position.copy(from); this.beam.lookAt(this.aim); this.beam.scale.set(len * 0.16, len * 0.16, len + 1.5);
     // the awakening: light every letter before the first ones fall asleep again, and the whole name ignites
     let awake = 0; const pw = u.uPower.value, ap = this.v.copy(this.aim).project(c), ax = ap.x, ay = ap.y; for (const q of this.spots) { const sp = this.prev.set(q.at.x, q.top * 0.55, q.at.z).project(c); if (pw > 0.4 && Math.hypot((sp.x - ax) * ctx.aspect, sp.y - ay) < 0.26) q.lit = Math.min(1.6, q.lit + ctx.dt * 4); q.lit = Math.max(0, q.lit - ctx.dt / 15); if (q.lit > 0.45) awake++; }
@@ -177,7 +177,7 @@ export class Monument {
     const vel = this.prev.sub(g.position).negate(); if (vel.lengthSq() > 1e-10) { g.lookAt(this.v.copy(g.position).add(vel.normalize())); g.rotateY(-Math.PI / 2); } // nose (+x) along its path
     if (!this.echoed && age * 7.5 > g.position.distanceTo(this.v.set(u.uPing.value.x, u.uPing.value.y, u.uPing.value.z))) { this.echoed = true; this.echoAt = t; }
     const gu = g.material.uniforms; gu.uPh.value = t * 0.9; gu.uEcho.value = this.echoed && t - this.echoAt < 8 ? Math.exp(-(t - this.echoAt) * 0.32) * smooth(0, 0.35, t - this.echoAt) : 0;
-    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c, 3.1); ctx.octopuses?.update(ctx, this.scene, c, 'play', this.cam.position.distanceTo(this.aim) * 0.8, smooth(0.04, 0.16, p));
+    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c, 3.1);
   }
   render(ctx, stage, target) { stage.world(ctx.gl, this.scene, this.cam, target, { focus: this.cam.position.distanceTo(this.aim), aperture: 0.008, max: 0.005 }); }
 }

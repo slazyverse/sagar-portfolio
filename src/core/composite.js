@@ -47,7 +47,7 @@ export class Composite {
       tA: { value: null }, tB: { value: null }, tD: { value: null }, uWipe: { value: 0 }, uLens: { value: 0 },
       uTime: { value: 0 }, uAsp: { value: 1 }, uC: { value: new THREE.Vector2(0.5, 0.5) },
     });
-    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp,uUp,uCheap;uniform vec2 uSize;${common}
+    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp,uUp,uCheap,uDread;uniform vec2 uSize;${common}
       // Machines that draw the scene smaller than the screen still get a full-resolution picture: a cubic filter follows the edges, a touch of sharpening
       // brings back their bite, and the neighbourhood's own range keeps it from ringing.
       vec3 sharp(vec2 uv){vec2 p=uv*uSize,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,q0=(c-1.)/uSize,q3=(c+2.)/uSize,q12=(c+w2/w12)/uSize;
@@ -60,12 +60,12 @@ export class Composite {
         vec2 q=vUv-.5;vec2 ca=q*dot(q,q)*.0028;
         vec3 c;if(uCheap>.5)c=uUp<.01?texture2D(t,vUv).rgb:sharp(vUv);else if(uUp<.01)c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);else{c=sharp(vUv);vec3 b=texture2D(t,vUv).rgb;c+=vec3(texture2D(t,vUv+ca).r-b.r,0.,texture2D(t,vUv-ca).b-b.b);}
         c+=texture2D(tBloom,vUv).rgb*uBloom*vec3(1.04,1.,.97);
-        c*=1.-.52*dot(q*vec2(1.05,1.),q*vec2(1.05,1.));
+        c*=1.-(.52+1.25*uDread)*dot(q*vec2(1.05,1.),q*vec2(1.05,1.));c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.80,.98,1.08),uDread*.45)*(1.-.16*uDread);   // a hunter near: the edges close in and the colour drains
         c=neutral(max(c,0.));c=pow(c,vec3(.45454));
         float l=dot(c,vec3(.3,.6,.1)),g=hash21(gl_FragCoord.xy+fract(uTime*7.3)*vec2(317.,911.))+hash21(gl_FragCoord.yx+fract(uTime*5.1)*vec2(127.,613.))-1.;
         c+=g*mix(.012,.020,4.*l*(1.-l));                                                       // fine film grain, also hides banding
         gl_FragColor=vec4(c*uFade,1.);
-      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 }, uUp: { value: 0 }, uCheap: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } });
+      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 }, uUp: { value: 0 }, uCheap: { value: 0 }, uDread: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } });
     // Smooths jagged edges after the fact, for machines where drawing everything several times over (multisampling) costs a third of the frame.
     this.edges = new Pass(`varying vec2 vUv;uniform sampler2D t;uniform vec2 uPx;float lum(vec3 c){float l=dot(c,vec3(.30,.59,.11));return sqrt(l/(1.+l));}vec3 s(vec2 o){return texture2D(t,vUv+o*uPx).rgb;}
       void main(){vec3 m=texture2D(t,vUv).rgb;float lm=lum(m),a=lum(s(vec2(-1.,1.))),b=lum(s(vec2(1.,1.))),c=lum(s(vec2(-1.,-1.))),d=lum(s(vec2(1.,-1.))),lo=min(lm,min(min(a,b),min(c,d))),hi=max(lm,max(max(a,b),max(c,d)));

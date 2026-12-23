@@ -53,27 +53,36 @@ function body(A, geometry, kind) {
   m.frustumCulled = false; m.visible = false; m.userData.u = u; return m;
 }
 
-/** Rare guests of the open water. A turtle now and then; a dolphin only once in a long while. Come close with the pointer and they bolt. */
+/** Guests of the open water: a turtle, a manta and a dolphin, taking turns. Someone new sets out every few seconds until each has been by a few times; after that
+ *  they come less often. Come close with the pointer and they bolt. They can also be called by name, from the chat. */
+const OFTEN = 4; // times each comes by before they slow down
 export class Visitors {
   constructor(A) {
-    this.turtle = { kind: 'turtle', mesh: body(A, A.turtle, 'turtle'), size: [0.95, 0.35], speed: 0.42, dash: 3.6, beat: 1.9, near: 1.15, depth: [-3.2, -1.2], wait: 24 + Math.random() * 22, again: () => 55 + Math.random() * 75 };
-    this.dolphin = { kind: 'dolphin', mesh: body(A, A.dolphin, 'dolphin'), size: [2.5, 0.5], speed: 1.45, dash: 6.5, beat: 4.6, near: 1.7, depth: [-5.2, -3.2], wait: 260 + Math.random() * 420, again: () => 420 + Math.random() * 600 };
-    this.manta = { kind: 'manta', mesh: body(A, manta(), 'manta'), size: [2.2, 0.9], speed: 0.6, dash: 3.4, beat: 1.25, near: 1.9, depth: [-4.4, -2.3], wait: 110 + Math.random() * 170, again: () => 260 + Math.random() * 420 };
-    this.all = [this.turtle, this.manta, this.dolphin]; for (const a of this.all) Object.assign(a, { on: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), dir: new THREE.Vector3(1, 0, 0), ph: 0, scared: 0, turn: 0, seed: 0 });
+    this.turtle = { kind: 'turtle', mesh: body(A, A.turtle, 'turtle'), size: [0.95, 0.35], speed: 0.85, dash: 3.6, beat: 1.9, near: 1.15, depth: [-3.2, -1.2] };
+    this.dolphin = { kind: 'dolphin', mesh: body(A, A.dolphin, 'dolphin'), size: [2.5, 0.5], speed: 1.45, dash: 6.5, beat: 4.6, near: 1.7, depth: [-5.2, -3.2] };
+    this.manta = { kind: 'manta', mesh: body(A, manta(), 'manta'), size: [2.2, 0.9], speed: 1.15, dash: 3.4, beat: 1.25, near: 1.9, depth: [-4.4, -2.3] };
+    this.all = [this.turtle, this.manta, this.dolphin]; for (const a of this.all) Object.assign(a, { on: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), dir: new THREE.Vector3(1, 0, 0), ph: 0, scared: 0, turn: 0, seed: 0, visits: 0 }); this.gap = 1.5; this.bag = []; this.look = new THREE.Vector3();
     this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.m4 = new THREE.Matrix4(); this.y = new THREE.Vector3(0, 1, 0); this.z = new THREE.Vector3();
   }
   /** Ask for one right away ("turtle", "manta" or "dolphin"); it arrives the next time you're in open water. */
-  call(kind) { const a = this[kind]; if (a && !a.on) a.wait = 0.4; }
-  half(cam, z) { const h = Math.tan((cam.fov * Math.PI) / 360) * (cam.position.z - z); return [h * cam.aspect, h]; }
-  spawn(a, cam) {
-    const side = Math.random() < 0.5 ? -1 : 1, z = a.depth[0] + Math.random() * (a.depth[1] - a.depth[0]), [w, h] = this.half(cam, z); a.scale = a.size[0] + Math.random() * a.size[1]; a.side = side; a.seed = Math.random() * 99; a.scared = 0; a.on = true; a.turn = 0;
-    a.pos.set(cam.position.x + side * (w + a.scale * 1.1), cam.position.y + (Math.random() - 0.35) * h * 1.1, z); a.vel.set(-side * a.speed, (Math.random() - 0.5) * 0.1, 0); a.dir.copy(a.vel).normalize(); a.home = a.pos.y;
+  call(kind) { const a = this[kind]; if (a && !a.on) a.called = 0.4; }
+  /** What the camera sees at depth z: half its width and height, and the middle. */
+  half(cam, z) { const d = this.look; cam.getWorldDirection(d); const far = cam.position.z - z, h = Math.tan((cam.fov * Math.PI) / 360) * far, k = far / Math.max(0.2, -d.z); return [h * cam.aspect, h, cam.position.x + d.x * k, cam.position.y + d.y * k]; }
+  /** Who sets out next. A shuffled round, so everybody gets a turn before anybody comes twice. */
+  next(dt) {
+    this.gap -= dt; const out = this.all.filter((b) => b.on).length; if (this.gap > 0 || out > (this.all.every((b) => b.visits >= OFTEN) ? 0 : 2)) return null; if (!this.bag.length) this.bag = [...this.all].sort(() => Math.random() - 0.5);
+    const i = this.bag.findIndex((b) => !b.on); if (i < 0) { this.gap = 1; return null; } const a = this.bag.splice(i, 1)[0], calm = this.all.every((b) => b.visits >= OFTEN); this.gap = calm ? 25 + Math.random() * 25 : 1.5 + Math.random() * 2.5; return a;
   }
-  /** Run from whichever underwater scene is on screen. */
-  update(ctx, scene, cam) {
+  spawn(a, cam, low) {
+    const side = Math.random() < 0.5 ? -1 : 1, z = a.depth[0] + Math.random() * (a.depth[1] - a.depth[0]), [w, h, cx, cy] = this.half(cam, z); a.visits++; a.called = 0; a.scale = a.size[0] + Math.random() * a.size[1]; a.side = side; a.seed = Math.random() * 99; a.scared = 0; a.on = true; a.turn = 0;
+    a.pos.set(cx + side * (w + a.scale * 1.1), Math.max(low, cy + (Math.random() - 0.4) * h * 1.05), z); a.vel.set(-side * a.speed, (Math.random() - 0.5) * 0.1, 0); a.dir.copy(a.vel).normalize(); a.home = a.pos.y;
+  }
+  /** Run from whichever underwater scene is on screen. low: how deep they may go there. */
+  update(ctx, scene, cam, low = -99) {
+    const due = this.next(ctx.dt);
     for (const a of this.all) {
-      const m = a.mesh; if (!a.on) { if (this.all.some((b) => b.on)) continue; a.wait -= ctx.dt; if (a.wait > 0) continue; this.spawn(a, cam); } if (m.parent !== scene) scene.add(m);
-      const [w, h] = this.half(cam, a.pos.z), t = ctx.time, px = cam.position.x + ctx.ndc.x * w, py = cam.position.y + ctx.ndc.y * h, dx = a.pos.x - px, dy = a.pos.y - py, d = Math.hypot(dx, dy);
+      const m = a.mesh; if (!a.on) { if (a.called) a.called -= ctx.dt; if (a !== due && !(a.called < 0)) continue; this.spawn(a, cam, low); } if (m.parent !== scene) scene.add(m);
+      const [w, h, cx, cy] = this.half(cam, a.pos.z), t = ctx.time, px = cx + ctx.ndc.x * w, py = cy + ctx.ndc.y * h, dx = a.pos.x - px, dy = a.pos.y - py, d = Math.hypot(dx, dy);
       if (!a.scared && d < a.near * (0.7 + a.scale * 0.4) && ctx.idle < 1.5) { a.scared = 1e-3; const out = Math.abs(dx) > 0.15 ? Math.sign(dx) : -a.side; a.flee = new THREE.Vector3(out, THREE.MathUtils.clamp(dy / (d + 0.01), -0.75, 0.75) * 0.8, a.kind === 'turtle' ? -0.25 : -0.45).normalize(); }
       const v = this.v; let power = 1; if (a.scared) { a.scared += ctx.dt; power = 1 + (a.dash / a.speed - 1) * Math.min(1, a.scared * 2.6); v.copy(a.flee).multiplyScalar(a.speed * power); } else v.set(-a.side * a.speed, Math.sin(t * 0.35 + a.seed) * a.speed * 0.34 + (a.home - a.pos.y) * 0.12, Math.sin(t * 0.21 + a.seed) * a.speed * 0.2);
       if (a.kind === 'turtle') v.multiplyScalar(1 + 0.45 * Math.max(0, Math.sin(a.ph + 2.2))); // glides between strokes
@@ -81,7 +90,7 @@ export class Visitors {
       const want = this.z.copy(a.vel).normalize(), cross = a.dir.x * want.z - a.dir.z * want.x; a.dir.lerp(want, 1 - Math.exp(-ctx.dt * (a.scared ? 6 : 2))).normalize(); a.turn += (THREE.MathUtils.clamp(cross * 6, -1, 1) - a.turn) * Math.min(1, ctx.dt * 4); a.ph += ctx.dt * a.beat * (0.75 + 0.55 * (power - 1) * 0.6 + 0.25);
       const x = a.dir, z = new THREE.Vector3().crossVectors(x, this.y).normalize(), y = new THREE.Vector3().crossVectors(z, x); this.m4.makeBasis(x, y, z); m.quaternion.setFromRotationMatrix(this.m4); this.q.setFromAxisAngle(this.z.set(1, 0, 0), a.turn * 0.55 + (a.kind === 'turtle' ? 0.34 * a.side * -1 : a.kind === 'manta' ? a.turn * 0.4 + 0.12 * Math.sin(t * 0.4) : 0.1 * Math.sin(t))); m.quaternion.multiply(this.q); m.position.copy(a.pos); m.scale.setScalar(a.scale);
       const u = m.userData.u; u.uPh.value = a.ph; u.uTurn.value = a.turn; u.uTime.value = t; u.uAmb.value.copy(ctx.amb); m.visible = true; detail(m.geometry, ctx.lite);
-      if (Math.abs(a.pos.x - cam.position.x) > w + a.scale * 1.5 || Math.abs(a.pos.y - cam.position.y) > h + a.scale * 1.5) { a.on = false; m.visible = false; a.wait = a.again(); }
+      if (Math.abs(a.pos.x - cx) > w + a.scale * 1.5 || Math.abs(a.pos.y - cy) > h * 1.6 + a.scale * 2) { a.on = false; m.visible = false; }
     }
   }
 }

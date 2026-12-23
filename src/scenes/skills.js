@@ -94,7 +94,7 @@ export class Skills {
     this.groups.forEach((g, k) => { const vis = smooth(0.8, 0.25, Math.abs(k - s)) * smooth(0.06, 0.2, p) * smooth(1, 0.9, p), ty = -k * STEP + (this.tall ? 2.95 : 0); g.title3d.mesh.position.set(0, ty, -0.6); g.title3d.update(ctx, vis);
       const w = (g.title3d.w - g.title3d.pad * 2) * 1.25 * smooth(0.3, 1, vis); g.rule.position.set(0, ty - g.title3d.h * 0.3, -0.6); g.rule.scale.set(Math.max(w, 1e-3), 0.05, 1); g.rule.material.uniforms.uOp.value = vis * 0.9; g.rule.quaternion.copy(c.quaternion); });
     this.ripple.material.uniforms.uAge.value = t - (this.rippleAt ?? -99); this.ripple.quaternion.copy(c.quaternion);
-    ctx.visitors?.update(ctx, this.scene, c); ctx.pals?.update(ctx, this.scene, c, 'skills', 7.4, smooth(0.02, 0.12, p)); this.school.update(ctx, c, { x: 0, y: y0 + 1.5, z: -5.5 }); this.bg.update(ctx); this.bg.pass.uniforms.uFrom.value.y = lerp(0.62, 1.25, p); this.bg.pass.uniforms.uGain.value = lerp(1.25, 0.6, p);
+    ctx.visitors?.update(ctx, this.scene, c); ctx.octopuses?.update(ctx, this.scene, c, 'skills', 7.4, smooth(0.02, 0.12, p)); this.school.update(ctx, c, { x: 0, y: y0 + 1.5, z: -5.5 }); this.bg.update(ctx); this.bg.pass.uniforms.uFrom.value.y = lerp(0.62, 1.25, p); this.bg.pass.uniforms.uGain.value = lerp(1.25, 0.6, p);
     this.motes.mesh.position.y = y0; this.motes.update(ctx, -y0 * 0.8, 8);
     const u = this.ceil.material.uniforms; u.uTime.value = t; u.uCam.value.copy(c.position); u.uAmb.value.copy(ctx.amb); u.uGain.value = smooth(0.42, 0.05, p) * 1.5; this.ceil.visible = u.uGain.value > 0.001;
   }

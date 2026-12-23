@@ -66,7 +66,7 @@ export class Work {
     const near = this.lamps.map((l, i) => [this.cards[i].d, l]).sort((a, b) => a[0] - b[0]).slice(0, 5).map((x) => x[1]);
     this.abyss.update(ctx, c, near, spin * RING.radius); this.t = ctx.time; this.bg.update(ctx);
     this.motes.mesh.position.set(c.position.x, 0, c.position.z - 8); this.motes.update(ctx, 0, DIST, 0);
-    ctx.pals?.update(ctx, this.back, c, 'work', DIST * 0.97, enter * (1 - z)); this.hovered = canHover ? this.pick(ctx.ndc) : -1;
+    if (enter > 0.5 && z < 0.1) ctx.visitors?.update(ctx, this.back, c); ctx.octopuses?.update(ctx, this.back, c, 'work', DIST * 0.97, enter * (1 - z)); this.hovered = canHover ? this.pick(ctx.ndc) : -1;
   }
 
   /** A press in open water sends a ring of light through the plankton. */

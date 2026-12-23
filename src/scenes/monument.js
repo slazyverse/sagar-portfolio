@@ -177,7 +177,7 @@ export class Monument {
     const vel = this.prev.sub(g.position).negate(); if (vel.lengthSq() > 1e-10) { g.lookAt(this.v.copy(g.position).add(vel.normalize())); g.rotateY(-Math.PI / 2); } // nose (+x) along its path
     if (!this.echoed && age * 7.5 > g.position.distanceTo(this.v.set(u.uPing.value.x, u.uPing.value.y, u.uPing.value.z))) { this.echoed = true; this.echoAt = t; }
     const gu = g.material.uniforms; gu.uPh.value = t * 0.9; gu.uEcho.value = this.echoed && t - this.echoAt < 8 ? Math.exp(-(t - this.echoAt) * 0.32) * smooth(0, 0.35, t - this.echoAt) : 0;
-    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c); ctx.pals?.update(ctx, this.scene, c, 'play', this.cam.position.distanceTo(this.aim) * 0.8, smooth(0.04, 0.16, p));
+    this.bg.update(ctx); this.school.update(ctx, c, { x: 0, y: 2.6, z: -3 }); ctx.visitors?.update(ctx, this.scene, c, 3.1); ctx.octopuses?.update(ctx, this.scene, c, 'play', this.cam.position.distanceTo(this.aim) * 0.8, smooth(0.04, 0.16, p));
   }
   render(ctx, stage, target) { stage.world(ctx.gl, this.scene, this.cam, target, { focus: this.cam.position.distanceTo(this.aim), aperture: 0.008, max: 0.005 }); }
 }

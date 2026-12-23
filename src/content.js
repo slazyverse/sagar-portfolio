@@ -6,6 +6,8 @@ export const content = {
   scrollHint: 'Scroll down',
   scrollHintTouch: 'Swipe up to dive',
   waitHint: 'Diving deeper',
+  // Shown only when a browser is drawing without its graphics chip. {where} is filled in for the visitor's browser.
+  slow: { title: 'Your browser is not using your graphics chip', text: 'This site is drawn live, and your browser is doing it without the graphics chip, so it will be slow. Turn it on here, then restart the browser:', none: 'Your browser could not start 3D graphics, so this is the plain version. To see the real one, turn this on, then restart the browser:', where: { chrome: 'Settings → System → Use graphics acceleration when available', firefox: 'Settings → General → Performance → Use hardware acceleration', other: 'Browser settings → Hardware or graphics acceleration' }, address: { chrome: 'chrome://settings/system', edge: 'edge://settings/system' }, copy: 'Copy the address', copied: 'Copied. Paste it in a new tab', close: 'Carry on anyway' },
   // The depth gauge, bottom right: how deep each part of the page is (in metres) and what it's called.
   depth: { unit: 'M', zones: { hero: [0, 30, 'The reef'], intro: [30, 45, 'The reef'], work: [45, 120, 'The trench'], studio: [120, 300, 'Engine room'], skills: [300, 600, 'Open water'], build: [600, 900, 'The workshop'], story: [900, 1400, 'The tunnel'], play: [1400, 2200, 'The ruins'], end: [2200, 3800, 'The abyss'] } },
   reel: 'media/reel.mp4', reelStill: 'media/reel.jpg', // blurred background video, and the frame shown when a phone won't play it (battery saver)
@@ -116,6 +118,7 @@ export const content = {
   chat: {
     placeholder: 'Ask me anything',
     suggestions: ['Who are you?', 'What have you built?', 'How do I reach you?'],
+    call: { label: 'Call one over', verb: 'Call the', names: ['Turtle', 'Dolphin', 'Manta', 'Octopus'] }, // the animals that come when asked
     answers: [
       { ask: ['hi', 'hello', 'hey', 'namaste', 'yo'], answer: 'Hi! Ask about my work, my skills, my story, or how to reach me.' },
       { ask: ['who', 'name', 'about', 'yourself', 'introduce'], answer: 'I am Sagar Tailor, a B.Tech CSE student at Lovely Professional University. I work on the layer underneath: backend, systems and AI / ML. My video is the first card in the work section.', go: 'about' },
@@ -127,10 +130,11 @@ export const content = {
       { ask: ['hackathon', 'isro', 'antariksh', 'sih', 'award', 'win', 'won', 'achievement'], answer: 'AdityaNet took my team to the final of ISRO’s Bharatiya Antariksh Hackathon 2026. I also won LPU’s internal hackathon, which nominated me for Smart India Hackathon 2026.', go: 'story' },
       { ask: ['leetcode', 'dsa', 'algorithm', 'algorithms', 'certificate', 'certification'], answer: 'My accepted LeetCode solutions sync to github.com/slazyverse/leetcode. I hold iamneo × LPU certificates in Java, Data Structures & Algorithms, and Object-Oriented Programming.' },
       { ask: ['how', 'site', 'website', 'webgl', 'three', 'slazyverse', 'studio', 'logo', 'created'], answer: 'This site was created by Slazyverse Studio, which is what the S stands for. Everything here is drawn live in your browser. The light in the hall and the tunnel was rendered like a film first, then mixed in real time.' },
-      { ask: ['lumi', 'creature', 'creatures', 'jellyfish', 'jelly', 'octopus', 'cute', 'animal', 'animals', 'little'], answer: 'They are Lumi: half jellyfish, half dumbo octopus, and all curious. Hold still and one will come and look at you. Touch one and see how the others take it.' },
-      { ask: ['turtle', 'turtles'], answer: 'Quiet now. One is on its way. Do not chase it, they are shy.', summon: 'turtle' },
-      { ask: ['manta', 'mantas', 'ray', 'manta ray'], answer: 'A manta. Slow, huge and calm. Give it a minute.', summon: 'manta' },
-      { ask: ['dolphin', 'dolphins'], answer: 'You almost never see one here. Keep your eyes open...', summon: 'dolphin' },
+      { ask: ['octopus', 'octopuses', 'octopi'], answer: 'Here it comes. Hold still and it will reach out an arm. Touch it and it flashes and darts off in a cloud of light.', summon: 'octopus' },
+      { ask: ['animal', 'animals', 'creature', 'creatures', 'fish', 'help', 'command', 'commands', 'call', 'summon'], answer: 'Four of them come when you call: type turtle, dolphin, manta or octopus.' },
+      { ask: ['turtle', 'turtles'], answer: 'One is on its way. Do not chase it, they are shy.', summon: 'turtle' },
+      { ask: ['manta', 'mantas', 'ray', 'manta ray'], answer: 'A manta. Slow, huge and calm. Here it comes.', summon: 'manta' },
+      { ask: ['dolphin', 'dolphins'], answer: 'Listen... it is quick, so keep your eyes open.', summon: 'dolphin' },
       { ask: ['thanks', 'thank', 'cool', 'nice', 'wow', 'great', 'love'], answer: 'Thank you! Try the torch in the ruins near the end, with the sound on.', go: null },
     ],
     fallback: 'I do not have an answer for that one yet. Try asking about my work, skills or story, or send me an email.',

@@ -84,11 +84,12 @@ body:not(.loading) #count { opacity: 0; visibility: hidden; transition: opacity 
 #chat { font-size: 12.5px; }
 #chat form { width: 168px; transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #chat input { width: 100%; height: 40px; border-radius: 20px; padding: 0 18px; border: 1px solid rgba(200, 225, 228, 0.24); background: rgba(5, 9, 11, 0.5); outline: none; transition: border-color 0.2s, background 0.2s; }
-#chat input::placeholder { color: rgba(214, 230, 232, 0.5); text-transform: uppercase; }
+#chat input::placeholder { color: rgba(214, 230, 232, 0.5); text-transform: uppercase; transition: color 0.3s; } #chat input.turning::placeholder { color: transparent; }
 #chat input:focus, #chat input:hover { border-color: rgba(225, 240, 242, 0.6); background: rgba(5, 9, 11, 0.8); }
 #chat.open form { width: 100%; }
 #chat .chips, #chat .log { display: none; }
 #chat.open .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+#chat .calls { align-items: center; } #chat .calls span { flex: 0 0 100%; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
 #chat .chips button { text-transform: none; padding: 5px 11px; border-radius: 14px; border: 1px solid rgba(200, 225, 228, 0.22); color: #c5d6d8; }
 #chat .chips button:hover { color: #fff; border-color: rgba(225, 240, 242, 0.6); }
 #chat.open .log:not(:empty) { display: grid; gap: 6px; margin-bottom: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(5, 9, 11, 0.78); backdrop-filter: blur(12px); }
@@ -177,6 +178,16 @@ body:not(.loading) #count { opacity: 0; visibility: hidden; transition: opacity 
 @media (max-width: 760px), (max-aspect-ratio: 0.95), (max-height: 520px) { .chatting #contact { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; } }
 
 /* No WebGL: show the text as an ordinary page. */
+/* The tunnel's lights run right behind the corner words: a soft shade keeps them readable without putting them in a box. */
+#corner::before, #depth::before { content: ''; position: absolute; z-index: -1; inset: -46px -70px -60px -60px; background: radial-gradient(closest-side, rgba(3, 8, 12, 0.86), rgba(3, 8, 12, 0.6) 55%, transparent); opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+#corner { isolation: isolate; } #depth { isolation: isolate; } #depth::before { inset: -40px -60px -46px -70px; }
+[data-here='story']:not(.open) #corner::before, [data-here='story']:not(.open) #depth::before { opacity: 1; }
+[data-here='story'] #depth { color: #e4f1f5; } [data-here='story'] #depth span { opacity: 0.85; }
+
+#notice { position: fixed; z-index: 6; left: 50%; top: calc(var(--top) + 64px); translate: -50% 0; width: min(92vw, 460px); padding: 18px 20px 14px; border: 1px solid rgba(255, 205, 140, 0.45); border-radius: 14px; background: rgba(8, 12, 14, 0.96); color: #dbe7e8; font-size: 13px; line-height: 1.55; }
+#notice h2 { font: 600 13px/1.4 "Kode Mono", monospace; text-transform: uppercase; color: #ffd9a3; margin-bottom: 6px; } #notice .where { margin: 8px 0 10px; color: #fff; font-weight: 600; }
+#notice .row { display: flex; flex-wrap: wrap; gap: 8px; } #notice button { min-height: 44px; padding: 0 16px; border: 1px solid rgba(225, 240, 242, 0.35); border-radius: 22px; } #notice button:hover { border-color: #fff; color: #fff; } #notice .close { border-color: transparent; opacity: 0.8; }
+
 .no-gl { overflow: auto !important; }
 .no-gl #gl, .no-gl #tracks, .no-gl #nav, .no-gl #corner, .no-gl #hint, .no-gl #count, .no-gl #closehint, .no-gl #thumb, .no-gl #contact, .no-gl #depth, .no-gl #keys { display: none; }
 .no-gl #track { height: auto !important; padding: 12vh var(--edge); display: grid; gap: 9vh; max-width: 70ch; pointer-events: auto; }

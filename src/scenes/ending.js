@@ -40,7 +40,7 @@ export class Ending {
     this.swarm.u.uGain.value = 1 + burst * 0.8;
 
     const auto = smooth(2.2, 3.6, ctx.idle); this.target.set(lerp(ctx.ndc.x * vw * 0.5, Math.sin(t * 0.5) * Math.min(2.8, vw * 0.4), auto), lerp(ctx.ndc.y * vh * 0.5, Math.sin(t * 0.83) * 1.2 + y * 0.5, auto), 0.2); this.keep.y = y; this.keep.r = s * 1.1;
-    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam); ctx.pals?.update(ctx, this.back, cam, 'end', 8.2, smooth(0.02, 0.2, p));
+    this.streaks.update(ctx, this.target, smooth(0.95, 0.6, p) * 0.35, this.keep); this.streaks.material.uniforms.uOp.value = 0.5; this.motes.update(ctx, p); this.bg.update(ctx); ctx.visitors?.update(ctx, this.back, cam); ctx.octopuses?.update(ctx, this.back, cam, 'end', 8.2, smooth(0.02, 0.2, p));
   }
   render(ctx, stage, target) { this.mark.update(ctx, stage, 0.1); stage.layers(ctx.gl, this.cam, target, { back: this.back, glass: this.glass, front: this.front }); }
 }

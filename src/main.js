@@ -23,11 +23,12 @@ import { Timeline } from './scenes/timeline.js';
 import { Monument } from './scenes/monument.js';
 import { Ending } from './scenes/ending.js';
 import { Visitors } from './objects/visitors.js';
-import { Pals } from './objects/pals.js';
+import { Octopuses } from './objects/octopus.js';
 import { Loader } from './ui/loader.js';
 import { Panel, el } from './ui/panel.js';
 import { Chat } from './ui/chat.js';
 import { Sound } from './ui/sound.js';
+import { notice } from './ui/notice.js';
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement, body = document.body, track = $('#track');
@@ -53,7 +54,7 @@ writePlainText(); measure();
 
 let gl;
 try { gl = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch { /* handled below */ }
-const plain = (why) => { if (why) console.error(why); body.classList.add('no-gl'); body.classList.remove('loading'); };
+const plain = (why) => { if (why) console.error(why); body.classList.add('no-gl'); body.classList.remove('loading'); if (!why) notice(content.slow, true); };
 if (gl) start().catch(plain); else plain(); // whatever goes wrong, nobody is left staring at a loading screen
 
 function writePlainText() {
@@ -110,7 +111,7 @@ async function start() {
   // What the first three places need. The deeper ones load while you look around; see `deeper`.
   const jobs = { face: portraitData(['media/face_a.jpg', 'media/face_b.jpg']), studio: panorama(gl, `${M}env_studio.exr`), turtle: solid('turtle'), dolphin: solid('dolphin') };
   for (const w of ['400', '500', '600', '700']) jobs[`font${w}`] = document.fonts.load(`${w} 20px "Kode Mono"`); jobs.reel = reel.ready; clips.forEach((c, i) => { jobs[`still${i}`] = c.ready; });
-  const names = Object.keys(jobs); let done = 0; loader.target = 0.05; await Promise.all(names.map(async (k) => { As[k] = await jobs[k]; loader.target = 0.05 + 0.7 * (++done / names.length); })); ctx.assets = As; ctx.visitors = new Visitors(As); ctx.pals = new Pals(As, small ? 3 : 5);
+  const names = Object.keys(jobs); let done = 0; loader.target = 0.05; await Promise.all(names.map(async (k) => { As[k] = await jobs[k]; loader.target = 0.05 + 0.7 * (++done / names.length); })); ctx.assets = As; ctx.visitors = new Visitors(As); ctx.octopuses = new Octopuses(As, small ? 2 : 3);
 
   const breathe = () => new Promise((r) => setTimeout(r, 0)), scenes = {}, light = (name, keys) => lightmaps(gl, keys.map((k) => `${M}${name}_${k}${half()}.webp`));
   const make = { hero: () => new Hero(As, q), intro: () => new Intro(As, content.intro, q), work: () => new Work(As, content.projects, clips, q), studio: () => new Chamber(As, q), skills: () => new Skills(As, content.skills.groups, q), build: () => new Showcase(As, content.build, q), story: () => new Timeline(As, content.story.items, q), play: () => new Monument(As, q), end: () => new Ending(As, q) };
@@ -159,7 +160,7 @@ async function start() {
   const watch = () => { if (player.open) return; clips[0].want(false); const big = Math.max(screen.width, screen.height); movie.src = (big >= 1200 && big * devicePixelRatio >= 2200) || !content.about.card ? content.about.video : content.about.card; player.showModal(); sound.duck(true); movie.play().catch(() => {}); };
   player.querySelector('.x').addEventListener('click', () => player.close()); player.addEventListener('close', () => { movie.pause(); sound.duck(false); if (state.project === 0) clips[0].want(true); });
   const panel = new Panel($('#panel'), content, { pick: (i) => open(i), close: () => close(), next, play: watch, finish: (i) => scenes.build.setFinish(i), get finishes() { return scenes.build.finishes; }, touch, keys: () => keys.focus({ preventScroll: true }), calm });
-  new Chat($('#chat'), content.chat, { go: goTo, calm, summon: (k) => { ctx.visitors.call(k); if (!['hero', 'skills', 'end'].includes(here)) goTo('skills'); } }); // eslint-disable-line no-new
+  new Chat($('#chat'), content.chat, { go: goTo, calm, summon: (k) => { if (k === 'octopus') ctx.octopuses.call(ctx.time); else ctx.visitors.call(k); if (['intro', 'studio', 'story'].includes(here) || state.project >= 0) goTo('skills'); } }); // eslint-disable-line no-new
   { const C = content.contact; $('#contact').append(el('p', { className: 'kicker', textContent: C.kicker }), el('h2', { textContent: C.headline }), el('a', { className: 'mail', href: `mailto:${C.email}`, textContent: C.email }), el('ul', {}, ...C.links.map((l) => el('li', {}, l.url ? el('a', { href: l.url, target: '_blank', rel: 'noopener', textContent: l.label }) : el('span', { textContent: l.label }))), el('li', {}, el('button', { type: 'button', textContent: C.top, onclick: () => glide(0) })))); if (C.credit) { const c = el('p', { className: 'credit' }); c.innerHTML = '<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7.8"/><path d="M3.4-4H-1.4L-3.4-2.5v1.2L3.4 1.3v1.2L1.4 4h-4.8"/></svg>'; c.append(C.credit); $('#contact').append(c); } }
 
   // A phone may take the graphics away while the page is in the background: start fresh when it comes back, at the same place.
@@ -175,7 +176,7 @@ async function start() {
   addEventListener('pointerdown', (e) => { from(e); if (finger) { setPointer(e); fluid.last.copy(ctx.pointer); moved = true; } if (!ui(e)) down = { x: e.clientX, far: 0 }; }); // a finger lands, it doesn't sweep across
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => setTimeout(() => { down = null; }));
   addEventListener('click', (e) => {
-    if (loading || ui(e) || player.open) return; setPointer(e); if (state.project < 0 && ctx.pals.boop(ctx)) { sound.chirp(); return; } if (state.project >= 0) { if (state.project === 0 && !state.busy && detail.over(ctx)) watch(); return; }
+    if (loading || ui(e) || player.open) return; setPointer(e); if (state.project < 0 && ctx.octopuses.boop(ctx)) { sound.chirp(); return; } if (state.project >= 0) { if (state.project === 0 && !state.busy && detail.over(ctx)) watch(); return; }
     if (here === 'intro') { scenes.intro.poke(ctx.ndc, ctx.time); sound.note(ctx.pointer.x); } else if (here === 'story') { scenes.story.poke(ctx.ndc, ctx.time); sound.note(ctx.pointer.x); } else if (here === 'end') { scenes.end.poke(ctx.ndc, ctx.time); sound.ping(); } else if (here === 'skills') { scenes.skills.poke(ctx.ndc); sound.note(ctx.pointer.x); } else if (here === 'work') { const i = work.pick(ctx.ndc); if (i >= 0) open(i); else { work.poke(ctx.ndc); sound.note(ctx.pointer.x); } } else if (here === 'studio') { scenes.studio.poke(ctx.ndc); sound.note(ctx.pointer.x); } else if (here === 'play') { scenes.play.poke(ctx.ndc, ctx.time); sound.ping(); } else if (here === 'build' && scenes.build.live && !(down?.far > 0.01) && scenes.build.tap(ctx.ndc)) sound.click();
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { close(); } if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,button,a')) return; if (here === 'build' && scenes.build.type(e)) { sound.click(); if (!/^(Arrow|Page|End|Home|Tab|F\d)/.test(e.code)) e.preventDefault(); } });
@@ -217,7 +218,7 @@ async function start() {
     /* page furniture */
     if (frames % 4 === 0) {
       const m = Math.max(ctx.amb.r, ctx.amb.g, ctx.amb.b, 0.01), c = (v) => Math.round(120 + 120 * Math.pow(v / m, 0.7)); root.style.setProperty('--glow', `${c(ctx.amb.r)}, ${c(ctx.amb.g)}, ${c(ctx.amb.b)}`);
-      const settled = w > 0.8 || here !== id; if (state.project < 0 && !state.busy) panel.show(!settled || ['hero', 'intro', 'end'].includes(here) ? '' : here === 'build' && scenes.build.live ? 'type' : here);
+      if (body.dataset.here !== here) body.dataset.here = here; const settled = w > 0.8 || here !== id; if (state.project < 0 && !state.busy) panel.show(!settled || ['hero', 'intro', 'end'].includes(here) ? '' : here === 'build' && scenes.build.live ? 'type' : here);
       if (here === 'work') panel.current(work.near); else if (panel.mode === 'type') panel.current(scenes.build.kb.finish);
       body.classList.toggle('pointing', state.project < 0 && !ctx.overUI && ((here === 'work' && work.hovered >= 0) || (here === 'build' && scenes.build.hot) || here === 'play')); const showContact = here === 'end' && s > T.end + 1 + LEN.end * 0.66; contact.classList.toggle('on', showContact); body.classList.toggle('contact-on', showContact);
       { const z = content.depth.zones[id], k = id === 'hero' ? clamp(s / (LEN.hero + 1)) : clamp((s - T[id]) / (LEN[id] + 1)), m = Math.round(lerp(z[0], z[1], k)), txt = `${String(m).padStart(4, '0')} ${content.depth.unit}`; if (txt !== lastDepth) { lastDepth = txt; gN.textContent = txt; gL.textContent = (w > 0.5 || !prevId ? z : content.depth.zones[prevId])[2]; } } // the depth gauge
@@ -237,6 +238,7 @@ async function start() {
     const o = scenes[id], c = { ...ctx, w: 64, h: 36 }, list = []; tiny.setSize(64, 36); dot.setSize(64, 36); tiny.setLite(ctx.lite, dot);
     for (const x of parts(o)) { tiny.lift(x); x.traverse((m) => { if ((m.isMesh || m.isPoints || m.isLine) && m.material && m.layers.mask) list.push([m, m.layers.mask]); }); } o.update(c, { p: 0.5 });
     for (let i = 0; i < list.length; i += 3) { list.forEach(([m, mask], j) => { m.layers.mask = j >= i && j < i + 3 ? mask : 0; }); try { o.render(c, tiny, dot); } finally { list.forEach(([m, mask]) => { m.layers.mask = mask; }); } await pause(); }
+    tiny.blit.mesh.removeFromParent(); // or this stage's own (black) backdrop would stay in the scene and cover the real one
   };
 
   fluid.update(gl, 0.016, ctx.pointer, ctx.aspect); ctx.fluid = fluid.texture; reelSoft.update(gl, reel); detailSoft.update(gl, clips[0]); ctx.intro = 1;
@@ -248,7 +250,7 @@ async function start() {
   }
   detail.open(content.projects[0], clips[0]); detail.kick = 0; detail.update(ctx, 1); detail.render(ctx, D); ctx.intro = 0; loader.target = 1;
   await new Promise((r) => { const t = setInterval(() => { if (loader.value >= 1) { clearInterval(t); r(); } }, 30); });
-  const tl = gsap.timeline(); tl.to(loader, { out: 1, duration: calm ? 0.01 : 0.8, ease: 'power2.in' }, 0.1).add(() => { loading = false; body.classList.remove('loading'); state.s = pos(); })
+  const tl = gsap.timeline(); tl.to(loader, { out: 1, duration: calm ? 0.01 : 0.8, ease: 'power2.in' }, 0.1).add(() => { loading = false; body.classList.remove('loading'); state.s = pos(); if (bare) setTimeout(() => notice(content.slow), 1500); })
     .fromTo(comp.grade.uniforms.uFade, { value: 0 }, { value: 1, duration: 0.6 }).to(ctx, { intro: 1, duration: calm ? 0.01 : 2.2, ease: 'power2.out' }, '<');
   // The deeper places: fetched, built and compiled one by one while you look around, at moments when nothing is moving.
   (async () => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { common, env } from '../core/glsl.js';
+import { detail } from '../core/lod.js';
 
 export const OPENINGS = 6; // how many places along a strand can open at once
 
@@ -46,6 +47,8 @@ export class Dna {
     const P = [], I = [];
     for (let s = 0; s < 2; s++) { const base = P.length / 3; for (let i = 0; i <= rings; i++) for (let j = 0; j < around; j++) P.push(i / rings, (j / around) * Math.PI * 2, s); for (let i = 0; i < rings; i++) for (let j = 0; j < around; j++) { const a = base + i * around + j, b = base + i * around + ((j + 1) % around); I.push(a, a + around, b, b, a + around, b + around); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+    // lighter versions for weaker machines: the same points, joined up in longer steps (points nothing refers to cost nothing)
+    this.tubes = [g.index, ...[[2, 2], [4, 2], [5, 2]].map(([di, dj]) => { const X = []; for (let s = 0; s < 2; s++) { const base = s * (rings + 1) * around; for (let i = 0; i + di <= rings; i += di) for (let j = 0; j < around; j += dj) { const a = base + i * around + j, b = base + i * around + ((j + dj) % around); X.push(a, a + di * around, b, b, a + di * around, b + di * around); } } return new THREE.Uint32BufferAttribute(X, 1); })];
     this.backbone = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `${chunk}${helix}varying vec3 vN,vW,vP;varying float vT,vZip,vPart,vHalf;
@@ -58,10 +61,9 @@ export class Dna {
     })); this.backbone.frustumCulled = false;
 
     // the base pairs: flat plates growing from the two backbones and meeting in the middle, stacked like the rungs of a twisted ladder
-    const cap = new THREE.CapsuleGeometry(1, 1, 4, 12), cg = new THREE.InstancedBufferGeometry(); cg.index = cap.index; cg.setAttribute('position', cap.attributes.position); cg.setAttribute('normal', cap.attributes.normal);
     const n = Math.round(turns * pairs), T = new Float32Array(n * 2 * 2); for (let i = 0; i < n; i++) for (let h = 0; h < 2; h++) T.set([(i + 0.5) / n, h], (i * 2 + h) * 2);
-    cg.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 2)); cg.instanceCount = n * 2;
-    this.pairs = new THREE.Mesh(cg, new THREE.ShaderMaterial({
+    const aT = new THREE.InstancedBufferAttribute(T, 2); this.plates = [[4, 12], [2, 8], [1, 6]].map((k) => { const cap = new THREE.CapsuleGeometry(1, 1, ...k), cg = new THREE.InstancedBufferGeometry(); cg.index = cap.index; cg.setAttribute('position', cap.attributes.position); cg.setAttribute('normal', cap.attributes.normal); cg.setAttribute('aT', aT); cg.instanceCount = n * 2; return cg; });
+    this.pairs = new THREE.Mesh(this.plates[0], new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `${chunk}${helix}attribute vec2 aT;varying vec3 vN,vW,vP;varying float vT,vZip,vPart,vHalf;
         void main(){float t=aT.x,ba,bb;vec3 A=strand(t,0.,ba),B=strand(t,1.,bb),m=(A+B)*.5;vec3 AP,AT,AX,AY;axisAt(t,AP,AT,AX,AY);float z=max(unzip(m),ba*.97),h=aT.y;vec3 from=h<.5?A:B,to=m+(from-m)*.06;
@@ -74,6 +76,8 @@ export class Dna {
     })); this.pairs.frustumCulled = false;
     this.group.add(this.backbone, this.pairs);
   }
+  /** Fewer, longer facets for weaker machines. */
+  lighten(lite) { detail(this.backbone.geometry, lite, this.tubes); this.pairs.geometry = this.plates[Math.min(lite, 2)]; }
   /** Open the strand at these places: [{ at: world position, amount: 0..1 }]. */
   open(list) { const o = this.u.uOpen.value; list.forEach((x, i) => { if (i < OPENINGS) o[i].set(x.at.clone().sub(this.start).dot(this.dir), x.amount); }); for (let i = list.length; i < OPENINGS; i++) o[i].set(-1e4, 0); }
   /** For a ring: open it at these places along it, [{ t: 0..1 around the molecule, amount: 0..1 }]. */

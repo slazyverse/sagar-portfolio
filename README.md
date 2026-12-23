@@ -95,12 +95,14 @@ flowchart LR
 - Lighting for the engine room, tunnel and ruins is path traced in Blender Cycles and baked into colour channels, so the site can switch individual lights on and off at runtime.
 
 **Performance**
-- Before opening, the site times one real frame and starts each machine at the sharpness it can hold; `quality.js` then keeps measuring and adjusts place by place. Where there is no GPU timer (iPhones, Firefox) it judges by frame rate, and recognises a battery saver's cap.
+- Before opening, the site times a few real frames and starts each machine where it can stay smooth. `quality.js` then watches for frames that arrive late (a GPU's own clock misleads on laptops that are saving power) and gives things up in the order the eye minds least: extra sharpness, then lighter effects, and real sharpness only at the very end.
+- Weaker chips get the same scenes for a third of the work: models with an eighth of the triangles (`tools/lod.mjs`, only a shorter index list over the same points), fewer but larger spheres, an edge filter instead of multisampling, and transitions that draw one scene per frame.
+- Words stay sharp on every machine: when a scene is drawn small, its lettering goes on last, at the screen's own resolution (`ink.js`).
 - However small the scenes are drawn, the last pass fills the screen's own pixels with an edge-following cubic filter and a touch of sharpening.
 - The first three places open after about 3.5 MB. The deeper ones load, build and compile in the background while you look around; dive faster than they arrive and the page simply waits for them.
 - Phones get their own layouts, half-size lightmaps and a 1080p About video; large, sharp screens get it in 4K and the project films in 1440p. A phone's address bar sliding away never moves or rebuilds the page.
 - Video textures download only when they're about to be seen and play only while on screen.
-- JavaScript: 311 KB gzipped, two thirds of it the 3D engine in its own long-cached file. On the development machine the GPU needs 1–6 ms a frame at 1080p; on its weakest chip, a two-core built-in Radeon, the full dive holds about 60 frames a second at 1080p, and on a phone-sized screen it does so with every effect on.
+- JavaScript: 320 KB gzipped, two thirds of it the 3D engine in its own long-cached file. Unpacking, building and shader preparation are spread out or moved to a worker, so scrolling doesn't stop for them. On a two-core built-in Radeon at 1080p, a full dive averages 56 frames a second.
 
 **Accessible by default**
 - The real text of every section is in the page as HTML, for screen readers, search engines and browsers without WebGL. Without WebGL you get a clean, readable page.
@@ -114,7 +116,7 @@ flowchart LR
 src/
   main.js          scroll timeline, input, routing (#/work/<project>), loading
   content.js       every word, project, link and chat answer on the site
-  core/            renderer plumbing: lens blur, bloom, composite, fluid, quality, text, media
+  core/            renderer plumbing: lens blur, bloom, composite, fluid, quality, lighter models, text, media
   objects/         things in the scenes: DNA, cards, keyboard, portrait, Lumi (pals.js), swarm, school, reef…
   scenes/          one file per place: hero, intro, work, chamber, skills, showcase, timeline, monument, ending
   ui/              loader, panel, chat, sound

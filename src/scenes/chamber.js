@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bakedMaterial } from '../objects/baked.js';
+import { detail } from '../core/lod.js';
 import { Water } from '../objects/water.js';
 import { Motes } from '../objects/motes.js';
 import { Beads } from '../objects/beads.js';
@@ -14,7 +15,7 @@ export class Chamber {
   constructor(A, q) {
     this.cam = new THREE.PerspectiveCamera(30, 1, 0.3, 60); this.scene = new THREE.Scene(); this.world = new THREE.Group(); this.scene.add(this.world);
     this.mat = bakedMaterial(A, { map: A.chamberLight, limits: [2.2, 1.8, 1.8], water: LEVEL, fog: 0.04, fogColor: '#04080b' });
-    const hall = new THREE.Mesh(A.chamber, this.mat); hall.frustumCulled = false; this.beads = new Beads(A, q.beads);
+    const hall = this.hall = new THREE.Mesh(A.chamber, this.mat); hall.frustumCulled = false; this.beads = new Beads(A, q.beads);
     // the porthole glass: lit from outside by the sea, a little darker where the glass is thickest
     const glass = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uC: { value: new THREE.Color(0.25, 0.6, 0.85) }, tNoise: { value: A.noise } },
       vertexShader: `varying vec2 vQ;varying vec3 vW;void main(){vQ=position.xy;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
@@ -41,7 +42,7 @@ export class Chamber {
     c.position.set(ctx.soft.x * 0.5 + Math.sin(t * 0.11) * 0.12, y + ctx.soft.y * 0.16, z); c.lookAt(0, lerp(lerp(1.5, 0.42, a), 0.35, b), 0); c.updateMatrixWorld();
     const on = smooth(0.06, 0.42, p); this.beads.update(ctx, on, ctx.overUI ? null : this.at(ctx.ndc));
     const u = this.mat.uniforms, breathe = 1 + 0.05 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 2.9);
-    u.uTime.value = t; u.uCheap.value = u.uLite.value = ctx.lite; u.uA.value.setRGB(0.42, 0.72, 1.0).multiplyScalar(lerp(1.4, 0.9, on)); u.uB.value.copy(this.beads.glow).multiplyScalar(4.4 * on * breathe); u.uC.value.setRGB(1, 0.78, 0.52).multiplyScalar(0.9 * smooth(0.02, 0.2, p) * lerp(1, 0.55, on)); u.uEnvTurn.value = ctx.soft.x * 0.02;
+    detail(this.hall.geometry, ctx.lite); u.uTime.value = t; u.uCheap.value = u.uLite.value = ctx.lite; u.uA.value.setRGB(0.42, 0.72, 1.0).multiplyScalar(lerp(1.4, 0.9, on)); u.uB.value.copy(this.beads.glow).multiplyScalar(4.4 * on * breathe); u.uC.value.setRGB(1, 0.78, 0.52).multiplyScalar(0.9 * smooth(0.02, 0.2, p) * lerp(1, 0.55, on)); u.uEnvTurn.value = ctx.soft.x * 0.02;
     this.ports[0].material.uniforms.uTime.value = t; this.motes.update(ctx, p, c.position.z);
   }
   render(ctx, stage, target) {

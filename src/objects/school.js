@@ -57,6 +57,6 @@ export class School {
     this.plane.setFromNormalAndCoplanarPoint(cam.getWorldDirection(this.hit).negate(), C); this.ray.setFromCamera(ctx.ndc, cam);
     const h = this.ray.ray.intersectPlane(this.plane, this.hit); this.push += ((h && !ctx.overUI && ctx.idle < 2 ? 1 : 0) - this.push) * Math.min(1, ctx.dt * 4);
     if (h) u.uM.value.set(h.x, h.y, h.z, this.push * (ctx.calm ? 0 : 1));
-    u.uTime.value = ctx.time; u.uAmb.value.copy(ctx.amb); this.mesh.geometry.instanceCount = Math.floor(this.n * [1, 0.7, 0.5][ctx.lite]);
+    u.uTime.value = ctx.time; u.uAmb.value.copy(ctx.amb); this.mesh.geometry.instanceCount = Math.floor(this.n * [1, 0.7, 0.55, 0.45][ctx.lite]);
   }
 }

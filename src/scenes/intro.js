@@ -59,6 +59,6 @@ export class Intro {
 
   render(ctx, stage, target) {
     this.mark.update(ctx, stage);
-    stage.layers(ctx.gl, this.cam, target, { back: this.back, glass: this.glass });
+    stage.layers(ctx.gl, this.cam, target, { back: this.back, glass: this.glass, text: true });
   }
 }

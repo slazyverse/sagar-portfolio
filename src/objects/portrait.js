@@ -115,6 +115,6 @@ export class Portrait {
     this.smile += ((smile ? 1 : 0) - this.smile) * Math.min(1, ctx.dt * (smile ? 1.8 : 1.2)); u.uSmile.value = this.smile * this.smile * (3 - 2 * this.smile);
     const r = this.group.rotation, k = Math.min(1, ctx.dt * 2.5); r.y += (turn.x * 0.5 - r.y) * k; r.x += (turn.y * 0.5 - r.x) * k;
     u.uPtr.value.lerp(ctx.ndc, Math.min(1, ctx.dt * 10)); u.uHand.value += (hand - u.uHand.value) * Math.min(1, ctx.dt * 4);
-    const g = this.points.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.6, 0.4][ctx.lite ?? 0]));
+    const g = this.points.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.7, 0.55, 0.45][ctx.lite ?? 0]));
   }
 }

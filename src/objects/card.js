@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { common, env, grain } from '../core/glsl.js';
 import { textTexture, MAX_PX } from '../core/text.js';
+import { ink, onScreen } from '../core/ink.js';
 
 export const CARD = { w: 3.7, h: 2.3 };
 const HALF = `vec2(${CARD.w / 2},${CARD.h / 2})`, SIZE = `vec2(${CARD.w},${CARD.h.toFixed(2)})`, RAD = '.13', THICK = 0.085;
@@ -31,7 +32,7 @@ export class Card {
     this.project = project; this.clip = clip; this.group = new THREE.Group(); this.focus = 0; this.hover = 0; this.smear = 0;
     const u = (this.u = {
       uAccent: { value: new THREE.Color(project.accent) }, uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, tBack: { value: null }, uFocus: { value: 0 }, uHover: { value: 0 }, uClear: { value: 1 }, uDim: { value: 1 },
-      tEnv: { value: A.studio.map }, uEnvTurn: { value: 0 }, tNoise: { value: A.noise },
+      tEnv: { value: A.studio.map }, uEnvTurn: { value: 0 }, tNoise: { value: A.noise }, uCheap: { value: 0 },
     });
 
     this.face = new THREE.Mesh(plane, new THREE.ShaderMaterial({
@@ -50,11 +51,11 @@ export class Card {
           // the world behind, refracted; frosted until the card faces you
           float n0=texture2D(tNoise,p*.31+uTime*.008).x,front=uClear*1.45-.15,rad=length(p/${HALF})*.72+(n0-.5)*.38,fog=smoothstep(front-.03,front+.16,rad);   // frost still on the glass: it melts from the middle out
           vec2 off=(wave*.55-bn*.075+N.xy*-.012)*asp;float frost=mix(4.2,2.4,uFocus)+smear*.8+fog*1.6;
-          vec3 bg=textureLod(tBack,s+off+vec2(nf.y-.5,nf.z-.5)*.006,frost).rgb*.55+textureLod(tBack,s+off*1.6,frost+1.2).rgb*.45;
+          vec3 bg=textureLod(tBack,s+off+vec2(nf.y-.5,nf.z-.5)*.006,frost).rgb;if(uCheap<1.5)bg=bg*.55+textureLod(tBack,s+off*1.6,frost+1.2).rgb*.45;
           vec2 vu=(vUv-.5)*uFit*(.95-.03*uHover)+.5+uP*.010-bn*.03+wave*.10*(1.-uFocus);
           vec3 vid=toLin(texture2D(tV,vu).rgb);
-          vec3 vb=vec3(0.);for(int k=0;k<8;k++){float an=float(k)*.785+n0*6.;vb+=toLin(texture2D(tV,vu+vec2(cos(an),sin(an))*.045*(.35+.65*fog)*vec2(.62,1.)).rgb);}vid=mix(vid,vb*.125,fog);
-          vec2 cc=floor(p*15.),ff=fract(p*15.)-.5;float bead=step(.58,hash21(cc))*smoothstep(.32,.16,length(ff-(hash22(cc)-.5)*.45));                 // condensation
+          vec3 vb=vec3(0.);if(fog>.002&&uCheap>1.5){for(int k=0;k<4;k++){float an=float(k)*1.571+n0*6.;vb+=textureLod(tV,vu+vec2(cos(an),sin(an))*.045*(.35+.65*fog)*vec2(.62,1.),0.).rgb;}vb=toLin(vb*.25)*8.;}else if(fog>.002)for(int k=0;k<8;k++){float an=float(k)*.785+n0*6.;vb+=toLin(textureLod(tV,vu+vec2(cos(an),sin(an))*.045*(.35+.65*fog)*vec2(.62,1.),0.).rgb);}vid=mix(vid,vb*.125,fog);
+          vec2 cc=floor(p*15.),ff=fract(p*15.)-.5;float bead=0.;if(fog>.01)bead=step(.58,hash21(cc))*smoothstep(.32,.16,length(ff-(hash22(cc)-.5)*.45));                 // condensation
           float inset=1.-smoothstep(-.20,-.035,d)*.55;                                                 // screen sits behind the glass: darker towards the edge
           vec3 c=vid*mix(.20,.74,uFocus*uFocus)*inset+bg*mix(.80,.07,uFocus*uFocus)+uAccent*(.020+.030*nz.x)+uAccent*smoothstep(-.34,0.,d)*.05;      // tinted glass
           c=mix(c,bg*1.25+vec3(.035,.07,.09)+uAccent*.03+vb*.125*.32,fog*.7)+vec3(.6,.8,.9)*bead*fog*.06;                                       // frosted: milky, beaded with condensation
@@ -78,17 +79,17 @@ export class Card {
 
     this.title = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { ...u, t: { value: null }, uSmear: { value: 0 } },
+      uniforms: { ...u, t: { value: null }, uSmear: { value: 0 }, uScreen: onScreen },
       vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform float uSmear,uFocus,uHover,uClear,uDim;
-        void main(){vec3 c=vec3(0.);float sm=smoothstep(.02,.2,abs(uSmear));                           // turned away, the letters trail like a long exposure
-          for(int i=0;i<16;i++){float k=float(i)/15.,w=mix(i==0?1.:0.,pow(max(1.-k,0.),1.6)*.16,sm);vec2 o=vec2(uSmear*k*.30,0.);
-            c+=w*vec3(texture2D(t,vUv+o*1.015).a,texture2D(t,vUv+o).a,texture2D(t,vUv+o*.985).a);}
+      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform float uSmear,uFocus,uHover,uClear,uDim,uCheap;${ink}
+        void main(){vec3 c=vec3(0.);vec2 tx=vUv*vec2(textureSize(t,0)),gx=dFdx(tx),gy=dFdy(tx);float lod=.5*log2(max(max(dot(gx,gx),dot(gy,gy)),1.))-.5,sm=smoothstep(.02,.2,abs(uSmear));                           // turned away, the letters trail like a long exposure
+          for(int i=0;i<16;i++){if(i>0&&sm<=0.)break;if(uCheap>1.5&&i>0&&i%2==0)continue;float k=float(i)/15.,w=mix(i==0?1.:0.,pow(max(1.-k,0.),1.6)*(uCheap>1.5&&i>0?.32:.16),sm);vec2 o=vec2(uSmear*k*.30,0.);
+            c+=w*vec3(textureLod(t,vUv+o*1.015,lod).a,textureLod(t,vUv+o,lod).a,textureLod(t,vUv+o*.985,lod).a);}
           vec2 blk=floor(vUv*vec2(30.,9.));float th=fract(sin(dot(blk,vec2(12.9898,78.233)))*43758.5453),lv=uClear*1.32-.2,show=smoothstep(th-.05,th+.05,lv);   // the title decodes, block by block
           c=c*show+c*vec3(.4,.85,1.)*(smoothstep(th-.15,th-.05,lv)-show)*.6;
-          gl_FragColor=vec4(min(c,1.2)*mix(.42,1.06,uFocus)*(1.+.12*uHover)*uDim,1.);}`,
+          gl_FragColor=vec4(ink(min(c,1.2)*mix(.42,1.06,uFocus)*(1.+.12*uHover)*uDim),1.);}`,
     }));
-    this.title.position.z = 0.34;
+    this.title.position.z = 0.34; this.title.layers.set(1);
     this.parts = [this.rim, this.face, this.title];
     this.group.add(...this.parts); this.face.userData.card = this;
   }
@@ -102,6 +103,6 @@ export class Card {
   update(ctx, stage) {
     const u = this.u; u.uRes.value.set(ctx.w, ctx.h); u.uTime.value = ctx.time; u.tBack.value = stage.back.texture; u.uFocus.value = this.focus; u.uHover.value = this.hover; u.uEnvTurn.value = this.group.rotation.y * 0.12;
     const f = this.face.material.uniforms, a = this.clip.aspect / (CARD.w / CARD.h); f.uFit.value.set(a > 1 ? 1 / a : 1, a > 1 ? 1 : a); f.uP.value.copy(ctx.soft);
-    this.title.material.uniforms.uSmear.value = this.smear; u.uClear.value = this.clear ?? 1; u.uDim.value = this.dim ?? 1;
+    this.title.material.uniforms.uSmear.value = this.smear; u.uCheap.value = ctx.lite; this.title.visible = (this.clear ?? 1) > 0.02; /* until the title starts to decode there is nothing to draw */ u.uClear.value = this.clear ?? 1; u.uDim.value = this.dim ?? 1;
   }
 }

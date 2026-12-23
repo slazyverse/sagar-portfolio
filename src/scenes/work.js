@@ -57,7 +57,7 @@ export class Work {
       card.smear = clamp(Math.sin(w) * 1.6, -1, 1) * smooth(0.04, 0.5, d) * 0.5;
       g.scale.setScalar(this.scale * (1 + card.hover * 0.025));
       card.parts.forEach((m, k) => { m.renderOrder = Math.round((4 - back * 3) * 10) * 10 + k; });
-      card.clip.want(this.active && d < (ctx.touch ? 0.75 : 1.7)); // a phone plays one film at a time
+      card.clip.want(this.active && d < (ctx.touch || ctx.lite > 1 ? 0.75 : 1.7)); // a phone or a light laptop plays one film at a time
       const L = this.lamps[i]; L.at.copy(g.position).z -= 0.6; L.power = (0.45 + 1.0 * (1 - back) + 0.8 * card.hover) * (0.94 + 0.06 * Math.sin(t * 2.3 + i));
     });
     main.openAround(openings);
@@ -84,6 +84,6 @@ export class Work {
 
   render(ctx, stage, target) {
     this.cards.forEach((c) => c.update(ctx, stage));
-    stage.layers(ctx.gl, this.cam, target, { back: this.back, front: this.front, focus: DIST, aperture: 0.018, max: 0.009 });
+    stage.layers(ctx.gl, this.cam, target, { back: this.back, front: this.front, focus: DIST, aperture: 0.018, max: 0.009, text: true });
   }
 }

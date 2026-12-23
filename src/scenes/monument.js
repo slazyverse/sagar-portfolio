@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Backdrop } from '../objects/backdrop.js';
+import { detail } from '../core/lod.js';
 import { School } from '../objects/school.js';
 import { manta, SWIM } from '../objects/visitors.js';
 import { Pass, PingPong } from '../core/pass.js';
@@ -38,16 +39,16 @@ export class Monument {
       vertexShader: `attribute vec4 color;varying vec3 vN,vP,vW;varying vec4 vC;varying vec2 vUv;void main(){vUv=uv;vC=color;vW=(modelMatrix*vec4(position,1.)).xyz;vN=normalize(mat3(modelMatrix)*normal);vec4 m=viewMatrix*vec4(vW,1.);vP=m.xyz;gl_Position=projectionMatrix*m;}`,
       fragmentShader: `varying vec3 vN,vP,vW;varying vec4 vC;varying vec2 vUv;uniform sampler2D tL;uniform vec3 uTop,uSky,uRim,uWater;uniform float uIgnite,uIgniteAt;uniform vec2 uCentre;${common}${grain}${torch}
         void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;vec3 N0=N;
-          float g1=tri(vW*.35,N),g2=tri(vW*1.7+3.,N),g3=tri(vW*6.,N);N=bump(N,vP,g2*.6+g3*.4,.012);
+          bool rich=uCheap<1.5;float g1=tri(vW*.35,N),g2=tri(vW*1.7+3.,N),g3=.5;if(rich){g3=tri(vW*6.,N);N=bump(N,vP,g2*.6+g3*.4,.012);}
           vec3 L=pow(texture2D(tL,vUv).rgb,vec3(2.4))*vec3(3.,1.2,1.6);
           vec3 alb=vC.rgb*(.72+.5*g1)*(.9+.2*g3);alb=mix(alb,alb*vec3(.72,.86,.62),smoothstep(.55,.95,N.y)*smoothstep(.5,.75,g1)*.7);
           vec3 c=alb*(uTop*L.r+uSky*L.g*1.5+uRim*L.b);
           vec3 l;float d,k=cone(vW,l,d);float ndl=max(dot(N,l),0.);vec3 H=normalize(l+V);
-          vec2 cq=vW.xz*.7+vW.y*.2;float q1=texture2D(tNoise,cq+uTime*vec2(.03,.02)).x,q2=texture2D(tNoise,cq*1.4-uTime*vec2(.02,.025)+.5).y,cau=pow(1.-abs(q1-q2),10.);   // light through moving water
+          float cau=0.;if(k*ndl>.004){vec2 cq=vW.xz*.7+vW.y*.2;float q1=texture2D(tNoise,cq+uTime*vec2(.03,.02)).x,q2=texture2D(tNoise,cq*1.4-uTime*vec2(.02,.025)+.5).y;cau=pow(1.-abs(q1-q2),10.)*(rich?1.:.45);}   // light through moving water
           vec3 tc=mix(uTorchC*vec3(.85,.95,1.05),uTorchC*vec3(1.08,1.,.9),smoothstep(.95,.99,dot(-l,uAim)));c+=tc*k*(alb*ndl*3.4*(.8+cau*.5)+pow(max(dot(N,H),0.),30.)*.25*(.4+g2));
           float pg=ping(vW);c+=vec3(.25,.85,1.)*pg*(.35+.9*pow(1.-max(dot(N,V),0.),2.)+alb*2.);
           float stone=smoothstep(.25,.3,vC.a),letter=smoothstep(.42,.48,vC.a),awake=woke(vW).r;                                          // veins of light in the stone, woken by the torch
-          float v1=1.-abs(tri(vW*.3+7.,N0)-.5)*2.,v2=1.-abs(tri(vW*.9+2.,N0)-.5)*2.,vein=(pow(v1,60.)+pow(v2,80.)*.5)*smoothstep(.42,.62,tri(vW*.11+4.,N0));
+          float vein=0.;if(stone>0.&&(rich||awake+uIgnite>.02)){float v1=1.-abs(tri(vW*.3+7.,N0)-.5)*2.,v2=1.-abs(tri(vW*.9+2.,N0)-.5)*2.;vein=(pow(v1,60.)+pow(v2,80.)*.5)*smoothstep(.42,.62,tri(vW*.11+4.,N0));}
           vec3 vc=mix(vec3(.12,.95,.82),vec3(.35,.55,1.),.5+.5*sin(vW.x*.25+uTime*.25));float beat=.75+.25*sin(uTime*1.4-length(vW.xz)*.7);
           c+=vc*stone*(vein*(.01+awake*(1.1+letter*1.6))*beat+awake*letter*.012);
           float ia=uTime-uIgniteAt,rr=length(vW.xz-uCentre),ring=ia>0.?exp(-pow((rr-ia*5.)*.9,2.))*exp(-ia*.12):0.;                     // when the whole name is awake, it ignites
@@ -163,7 +164,7 @@ export class Monument {
     const idle = ctx.idle > 8 || ctx.calm || !ctx.pointerSeen, h = idle ? null : this.at(ctx.ndc), want = h ? this.v.copy(h) : this.v.set((tall ? this.eye : 0) + Math.sin(t * (tall ? 0.5 : 0.31)) * (tall ? 2.3 : 6.5), 0.7, -2.2 + Math.sin(t * 0.47) * 2.4);
     this.aim.x = damp(this.aim.x, want.x, 5, ctx.dt); this.aim.y = damp(this.aim.y, want.y, 5, ctx.dt); this.aim.z = damp(this.aim.z, want.z, 5, ctx.dt);
     const from = u.uTorch.value.copy(c.position).add(this.v.set(0.9, 0.55, -0.3).applyQuaternion(c.quaternion)), dir = u.uAim.value.copy(this.aim).sub(from), len = dir.length(); dir.normalize();
-    u.uTime.value = t; u.uCheap.value = ctx.lite; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
+    detail(this.ruins.geometry, ctx.lite); u.uTime.value = t; u.uCheap.value = ctx.lite; u.uDt.value = Math.min(ctx.dt, 1 / 20); u.uH.value = ctx.h; u.uPower.value = damp(u.uPower.value, smooth(0.08, 0.35, p) * (idle ? 0.75 : 1), 3, ctx.dt);
     this.beam.position.copy(from); this.beam.lookAt(this.aim); this.beam.scale.set(len * 0.16, len * 0.16, len + 1.5);
     // the awakening: light every letter before the first ones fall asleep again, and the whole name ignites
     let awake = 0; const pw = u.uPower.value, ap = this.v.copy(this.aim).project(c), ax = ap.x, ay = ap.y; for (const q of this.spots) { const sp = this.prev.set(q.at.x, q.top * 0.55, q.at.z).project(c); if (pw > 0.4 && Math.hypot((sp.x - ax) * ctx.aspect, sp.y - ay) < 0.26) q.lit = Math.min(1.6, q.lit + ctx.dt * 4); q.lit = Math.max(0, q.lit - ctx.dt / 15); if (q.lit > 0.45) awake++; }

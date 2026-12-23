@@ -25,7 +25,7 @@ export class Water {
   setSize(w, h) { this.refl.setSize(w, h); }
   /** Renders `world` upside down about the water line into the reflection buffer. */
   reflect(ctx, scene, world, camera) {
-    const k = ctx.lite ? 2 + ctx.lite : 1; if (this.refl.width !== ctx.w >> k || this.refl.height !== ctx.h >> k) this.setSize(ctx.w >> k, ctx.h >> k); // weaker machines get a smaller reflection
+    const k = [1, 2, 2, 3][ctx.lite]; if (this.refl.width !== ctx.w >> k || this.refl.height !== ctx.h >> k) this.setSize(ctx.w >> k, ctx.h >> k); // weaker machines get a smaller reflection
     this.mesh.visible = false; world.scale.y = -1; world.position.y = 2 * this.level; world.updateMatrixWorld(true);
     ctx.gl.setRenderTarget(this.refl); ctx.gl.clear(); ctx.gl.render(scene, camera);
     world.scale.y = 1; world.position.y = 0; world.updateMatrixWorld(true); this.mesh.visible = true;

@@ -16,6 +16,7 @@ export class Composite {
         else{
           // A swell rises through the screen. Its edge is a moving wave line; bubbles boil along it, and everything near it bends like light through water.
           vec2 k=vec2(uAsp,1.);float edge=mix(-.22,1.22,uWipe);
+          if(abs(edge-uv.y)>.44)return edge>uv.y?texture2D(tB,uv).rgb:texture2D(tA,uv).rgb;   // far from the edge nothing is bent: skip the work
           float wave=(fbm(vec2(uv.x*2.1*uAsp,uTime*.32))-.5)*.17+sin(uv.x*uAsp*5.3+uTime*1.4)*.013+sin(uv.x*uAsp*13.-uTime*2.1)*.004;
           float d=edge+wave-uv.y,band=exp(-abs(d)*16.);
           vec2 o=vec2((vnoise(uv*vec2(16.*uAsp,7.)+uTime*.5)-.5)*.05,(vnoise(uv*vec2(9.*uAsp,12.)-uTime*.4)-.5)*.07)*band;
@@ -46,7 +47,7 @@ export class Composite {
       tA: { value: null }, tB: { value: null }, tD: { value: null }, uWipe: { value: 0 }, uLens: { value: 0 },
       uTime: { value: 0 }, uAsp: { value: 1 }, uC: { value: new THREE.Vector2(0.5, 0.5) },
     });
-    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp,uUp;uniform vec2 uSize;${common}
+    this.grade = new Pass(`varying vec2 vUv;uniform sampler2D t,tBloom;uniform float uTime,uBloom,uFade,uAsp,uUp,uCheap;uniform vec2 uSize;${common}
       // Machines that draw the scene smaller than the screen still get a full-resolution picture: a cubic filter follows the edges, a touch of sharpening
       // brings back their bite, and the neighbourhood's own range keeps it from ringing.
       vec3 sharp(vec2 uv){vec2 p=uv*uSize,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,q0=(c-1.)/uSize,q3=(c+2.)/uSize,q12=(c+w2/w12)/uSize;
@@ -57,23 +58,31 @@ export class Composite {
       vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float d=.24,n=1.-d*d/(p+d-.76);c*=n/p;float g=1.-1./(.15*(p-n)+1.);return mix(c,vec3(n),g);}
       void main(){
         vec2 q=vUv-.5;vec2 ca=q*dot(q,q)*.0028;
-        vec3 c;if(uUp<.01)c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);else{c=sharp(vUv);vec3 b=texture2D(t,vUv).rgb;c+=vec3(texture2D(t,vUv+ca).r-b.r,0.,texture2D(t,vUv-ca).b-b.b);}
+        vec3 c;if(uCheap>.5)c=uUp<.01?texture2D(t,vUv).rgb:sharp(vUv);else if(uUp<.01)c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);else{c=sharp(vUv);vec3 b=texture2D(t,vUv).rgb;c+=vec3(texture2D(t,vUv+ca).r-b.r,0.,texture2D(t,vUv-ca).b-b.b);}
         c+=texture2D(tBloom,vUv).rgb*uBloom*vec3(1.04,1.,.97);
         c*=1.-.52*dot(q*vec2(1.05,1.),q*vec2(1.05,1.));
         c=neutral(max(c,0.));c=pow(c,vec3(.45454));
         float l=dot(c,vec3(.3,.6,.1)),g=hash21(gl_FragCoord.xy+fract(uTime*7.3)*vec2(317.,911.))+hash21(gl_FragCoord.yx+fract(uTime*5.1)*vec2(127.,613.))-1.;
         c+=g*mix(.012,.020,4.*l*(1.-l));                                                       // fine film grain, also hides banding
         gl_FragColor=vec4(c*uFade,1.);
-      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 }, uUp: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } });
+      }`, { t: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.3 }, uFade: { value: 0 }, uAsp: { value: 1 }, uUp: { value: 0 }, uCheap: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } });
+    // Smooths jagged edges after the fact, for machines where drawing everything several times over (multisampling) costs a third of the frame.
+    this.edges = new Pass(`varying vec2 vUv;uniform sampler2D t;uniform vec2 uPx;float lum(vec3 c){float l=dot(c,vec3(.30,.59,.11));return sqrt(l/(1.+l));}vec3 s(vec2 o){return texture2D(t,vUv+o*uPx).rgb;}
+      void main(){vec3 m=texture2D(t,vUv).rgb;float lm=lum(m),a=lum(s(vec2(-1.,1.))),b=lum(s(vec2(1.,1.))),c=lum(s(vec2(-1.,-1.))),d=lum(s(vec2(1.,-1.))),lo=min(lm,min(min(a,b),min(c,d))),hi=max(lm,max(max(a,b),max(c,d)));
+        if(hi-lo<max(.022,hi*.09)){gl_FragColor=vec4(m,1.);return;}
+        vec2 dir=vec2((c+d)-(a+b),(a+c)-(b+d));dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+max((a+b+c+d)*.03125,.0078)),-6.,6.);
+        vec3 p=.5*(s(dir*-.16667)+s(dir*.16667)),q=p*.5+.25*(s(dir*-.5)+s(dir*.5));float l=lum(q);gl_FragColor=vec4(l<lo||l>hi?p:q,1.);}`, { t: { value: null }, uPx: { value: new THREE.Vector2() } });
+    this.clean = rt(1, 1); this.lite = 0;
   }
+  setLite(lite) { if (lite === this.lite) return; const wide = lite > 1 !== this.lite > 1; this.lite = lite; this.grade.uniforms.uCheap.value = lite > 1 ? 1 : 0; if (lite < 3) this.clean.dispose(); if (wide) this.bloom.setSize(this.w, this.h, lite > 1); }
   /** up: how much smaller than the canvas the scenes are drawn (0: not at all, 1: half or less). */
   scale(up) { this.grade.uniforms.uUp.value = up; }
-  setSize(w, h) { this.grade.uniforms.uSize.value.set(w, h); this.hdr.setSize(w, h); this.bloom.setSize(w, h); }
+  setSize(w, h) { this.w = w; this.h = h; this.grade.uniforms.uSize.value.set(w, h); this.hdr.setSize(w, h); this.clean.setSize(w, h); this.edges.uniforms.uPx.value.set(1 / w, 1 / h); this.bloom.setSize(w, h, this.lite > 1); }
   /** source: draw this pass instead of the scenes (used by the loader). */
   render(gl, time, aspect, source = this.mix, only = null) { // only: one scene fills the screen, so there is nothing to mix
     this.mix.uniforms.uTime.value = this.grade.uniforms.uTime.value = time;
     this.mix.uniforms.uAsp.value = aspect;
-    const src = only ?? this.hdr; if (!only) source.render(gl, this.hdr);
+    let src = only ?? this.hdr; if (!only) source.render(gl, this.hdr); if (this.lite > 2 && source === this.mix) { this.edges.uniforms.t.value = src.texture; this.edges.render(gl, this.clean); src = this.clean; }
     this.grade.uniforms.t.value = src.texture;
     this.grade.uniforms.tBloom.value = this.bloom.render(gl, src);
     this.grade.render(gl, null);

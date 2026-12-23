@@ -40,16 +40,17 @@ function creature() {
 
 export class Pals {
   constructor(A, count) {
-    this.n = count; const g = creature(), inst = (size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * size), size); a.setUsage(THREE.DynamicDrawUsage); return a; };
-    this.a = { iP: inst(4), iQ: inst(4), iM: inst(4), iL: inst(4), iV: inst(3) }; for (const [k, v] of Object.entries(this.a)) g.setAttribute(k, v); g.instanceCount = count;
-    this.u = { uTime: { value: 0 }, uAmb: { value: new THREE.Color() }, uCa: { value: COATS.map((c) => new THREE.Color(c[0])) }, uCb: { value: COATS.map((c) => new THREE.Color(c[1])) }, tEnv: { value: A.studio.map }, uEnvTurn: { value: 0 }, uShow: { value: 1 } };
+    // What each one is doing goes in as plain numbers, not as buffers: rewriting five tiny buffers every frame made light graphics drivers wait 2 to 3 ms.
+    this.n = count; const g = creature(), four = () => Array.from({ length: count }, () => new THREE.Vector4()); g.instanceCount = count; this.a = { iP: four(), iQ: four(), iM: four(), iL: four(), iV: four() };
+    this.u = { uTime: { value: 0 }, uAmb: { value: new THREE.Color() }, uCa: { value: COATS.map((c) => new THREE.Color(c[0])) }, uCb: { value: COATS.map((c) => new THREE.Color(c[1])) }, tEnv: { value: A.studio.map }, uEnvTurn: { value: 0 }, uShow: { value: 1 }, ...Object.fromEntries(Object.entries(this.a).map(([k, value]) => [`${k}s`, { value }])) };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.u, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       // iP: place + size. iQ: which way it is turned. iM: phase, coat, joy, glow. iL: where it looks, how closed its eyes are, seed. iV: its speed, in its own frame.
-      vertexShader: `attribute vec3 aC,iV;attribute vec4 aT,iP,iQ,iM,iL;uniform vec3 uCa[${COATS.length}],uCb[${COATS.length}];uniform float uTime;varying vec3 vN,vP,vO,vCa,vCb;varying vec4 vT,vM;varying vec3 vL;varying float vFace;
+      vertexShader: `attribute vec3 aC;attribute vec4 aT;uniform vec4 iPs[${count}],iQs[${count}],iMs[${count}],iLs[${count}],iVs[${count}];uniform vec3 uCa[${COATS.length}],uCb[${COATS.length}];uniform float uTime;varying vec3 vN,vP,vO,vCa,vCb;varying vec4 vT,vM;varying vec3 vL;varying float vFace;
         vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
         vec3 squeeze(vec3 p,float c){float rim=smoothstep(.55,-.35,p.y);p.xz*=1.+.07*(1.-c)*rim-.20*c*rim;p.y=p.y*(1.+.10*c)+.05*c;return p;}   // the bell closes from the rim, and grows a little taller
         void main(){
+          vec4 iP=iPs[gl_InstanceID],iQ=iQs[gl_InstanceID],iM=iMs[gl_InstanceID],iL=iLs[gl_InstanceID];vec3 iV=iVs[gl_InstanceID].xyz;
           float part=aT.x,u=aT.y,ph=iM.x,c=pow(.5+.5*sin(ph),1.6),joy=iM.z;vec3 p=position,n=normal;vO=position;vT=aT;vM=iM;vL=iL.xyz;vFace=1.;int k=int(iM.y+.5);vCa=uCa[k];vCb=uCb[k];
           if(part<.5||part>4.5)p=squeeze(p,c);
           else if(part<1.5){vec3 e=aC+vec3(iL.xy*vec2(.05,.045),0.);vec3 at=squeeze(e,c);float shut=max(iL.z,0.);p=at+position*vec3(.185,.205*(1.-.9*shut),.12)*(1.+.12*joy);}
@@ -111,10 +112,10 @@ export class Pals {
     const H = 2 * Math.tan((cam.fov * Math.PI) / 360), { r, up, f, v, a: B } = this; r.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1); f.setFromMatrixColumn(cam.matrixWorld, 2).negate();
     this.order.sort((a, b) => b.deep - a.deep); this.order.forEach((a, i) => {
       const d = dist * a.deep, h = H * d; v.copy(cam.position).addScaledVector(f, d).addScaledVector(r, a.x * h).addScaledVector(up, a.y * h); (a.at ??= new THREE.Vector3()).copy(v); a.h = h;
-      this.e.set(a.pitch, a.yaw, a.roll); this.q.setFromEuler(this.e); v.set(a.vx, a.vy, 0).applyQuaternion(this.q.clone().invert()); B.iV.setXYZ(i, v.x / a.size * 0.16, v.y / a.size * 0.16, v.z / a.size * 0.16);
-      this.q.premultiply(cam.quaternion); B.iQ.setXYZW(i, this.q.x, this.q.y, this.q.z, this.q.w); B.iP.setXYZW(i, a.at.x, a.at.y, a.at.z, a.size * this.k * h); B.iM.setXYZW(i, a.ph, a.i % COATS.length, a.joy, a.glow); B.iL.setXYZW(i, a.lx, a.ly, a.shut, a.seed);
+      this.e.set(a.pitch, a.yaw, a.roll); this.q.setFromEuler(this.e); v.set(a.vx, a.vy, 0).applyQuaternion(this.q.clone().invert()); B.iV[i].set(v.x / a.size * 0.16, v.y / a.size * 0.16, v.z / a.size * 0.16, 0);
+      this.q.premultiply(cam.quaternion); B.iQ[i].set(this.q.x, this.q.y, this.q.z, this.q.w); B.iP[i].set(a.at.x, a.at.y, a.at.z, a.size * this.k * h); B.iM[i].set(a.ph, a.i % COATS.length, a.joy, a.glow); B.iL[i].set(a.lx, a.ly, a.shut, a.seed);
       if (a.burst) { this.sparkle(a, a.burst); a.burst = 0; }
-    }); for (const k in B) B[k].needsUpdate = true;
+    });
     const u = this.u; u.uTime.value = ctx.time; u.uAmb.value.copy(ctx.amb); u.uShow.value = show; this.glitter(ctx);
   }
 

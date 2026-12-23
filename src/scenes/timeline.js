@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { bakedMaterial } from '../objects/baked.js';
+import { detail } from '../core/lod.js';
 import { Label } from '../objects/label.js';
 import { Motes } from '../objects/motes.js';
 import { rt } from '../core/pass.js';
 import { common } from '../core/glsl.js';
+import { ink, onScreen } from '../core/ink.js';
 import { clamp, smooth, lerp, damp } from '../core/math.js';
 
 const A0 = 0.2, A1 = 0.84; // scroll range spent travelling from the first year to the last
@@ -19,7 +21,7 @@ export class Timeline {
     this.items = items; this.cam = new THREE.PerspectiveCamera(52, 1, 0.1, 70); this.scene = new THREE.Scene(); this.world = new THREE.Group(); this.scene.add(this.world);
     this.arch = { value: Array.from({ length: N }, () => new THREE.Color(0, 0, 0)) }; this.run = { value: Array.from({ length: N }, () => 99) }; this.uWarp = { value: 0 };
     this.mat = bakedMaterial(A, { map: A.tunnelLight, limits: [0.8, 3.0, 0.8], vertex: 'attribute float aI;varying float vI;', instanced: true, lights: { uArch: this.arch }, fog: 0.028, fogColor: '#030506' });
-    const g = new THREE.InstancedBufferGeometry(); g.index = A.tunnel.index; for (const k of ['position', 'normal', 'uv', 'color']) g.setAttribute(k, A.tunnel.attributes[k]); g.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i), 1)); g.instanceCount = N;
+    const g = new THREE.InstancedBufferGeometry(); g.index = A.tunnel.index; for (const k of ['position', 'normal', 'uv', 'color']) g.setAttribute(k, A.tunnel.attributes[k]); this.rings = g; g.userData.lods = A.tunnel.userData.lods; g.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i), 1)); g.instanceCount = N;
     const shell = new THREE.Mesh(g, this.mat); shell.frustumCulled = false; this.world.add(shell);
 
     // the light tubes: they smear into streaks as you travel, and a pulse runs round a ring when you arrive at its year
@@ -49,17 +51,17 @@ export class Timeline {
 
     // the milestones: a title and a few lines in the road; the year itself is the counter
     const years = items.map((it) => it.year), numeric = years.every((y) => /^\d+$/.test(y) && y.length === years[0].length); this.numeric = numeric; this.years = years.map(Number);
-    this.marks = items.map((it, i) => { const m = { z: -(2 + i * EVERY) * L + 0.4, year: new Label({ gain: 1, weight: 400, pad: 0.2, sharp: true }), title: new Label({ gain: 1, pad: 0.4, sharp: true }), text: new Label({ gain: 0.82, leading: 1.5, pad: 1, sharp: true }) }; this.world.add(m.title.mesh, m.text.mesh); if (!numeric) this.world.add(m.year.mesh); return m; });
+    this.marks = items.map((it, i) => { const m = { z: -(2 + i * EVERY) * L + 0.4, year: new Label({ gain: 1, weight: 400, pad: 0.2 }), title: new Label({ gain: 1, pad: 0.4 }), text: new Label({ gain: 0.82, leading: 1.5, pad: 1 }) }; this.world.add(m.title.mesh, m.text.mesh); if (!numeric) this.world.add(m.year.mesh); return m; });
     const dc = document.createElement('canvas'); dc.width = 10 * 128; dc.height = 176; const dg = dc.getContext('2d'); dg.fillStyle = '#fff'; dg.textAlign = 'center'; dg.textBaseline = 'middle'; dg.font = '400 150px "Kode Mono", monospace';
     for (let d = 0; d < 10; d++) dg.fillText(String(d), d * 128 + 64, 92);
     const dt = new THREE.CanvasTexture(dc); dt.anisotropy = 8; this.digitGeo = new THREE.PlaneGeometry(1, 1);
     this.digits = numeric ? [...years[0]].map(() => { const m = new THREE.Mesh(this.digitGeo, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { t: { value: dt }, uV: { value: 0 }, uBlur: { value: 0 }, uOp: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color() } },
+      uniforms: { t: { value: dt }, uV: { value: 0 }, uBlur: { value: 0 }, uOp: { value: 0 }, uC: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color() }, uScreen: onScreen },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform float uV,uBlur,uOp;uniform vec3 uC,uGlow;
+      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform float uV,uBlur,uOp;uniform vec3 uC,uGlow;${ink}
         float glyph(float d,vec2 u,float lod){if(u.y<0.||u.y>1.)return 0.;return texture2D(t,vec2((mod(d,10.)+u.x)/10.,u.y),lod).a;}
         void main(){float d=floor(uV+1e-4),f=uV-d,a=0.,h=0.;for(int i=0;i<7;i++){float o=(float(i)-3.)/3.*uBlur*.22,ff=f+o;a+=glyph(d,vec2(vUv.x,vUv.y-ff),0.)+glyph(d+1.,vec2(vUv.x,vUv.y+1.-ff),0.);h+=glyph(d,vec2(vUv.x,vUv.y-ff),3.)+glyph(d+1.,vec2(vUv.x,vUv.y+1.-ff),3.);}   // rolling, it blurs
-          a/=7.;h/=7.;float win=smoothstep(0.,.16,vUv.y)*smoothstep(1.,.84,vUv.y);gl_FragColor=vec4((uC*a*1.1+uGlow*h*.9)*uOp*win,1.);}` }));
+          a/=7.;h/=7.;float win=smoothstep(0.,.16,vUv.y)*smoothstep(1.,.84,vUv.y);gl_FragColor=vec4(ink((uC*a*1.1+uGlow*h*.9)*uOp*win),1.);}` }));
       m.frustumCulled = false; m.layers.set(1); m.renderOrder = 20; this.scene.add(m); return m; }) : [];
 
     // the water
@@ -79,7 +81,7 @@ export class Timeline {
           c+=uLit*crest*.05;gl_FragColor=vec4(c*exp(-dist*.012),1.);}`,
     })); this.floor.frustumCulled = false; this.scene.add(this.floor);
     // a soft shadow behind the words, so they read against any light
-    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uOp: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vUv;uniform float uOp;void main(){vec2 q=abs(vUv*2.-1.);float a=smoothstep(1.,.3,q.x)*smoothstep(1.,.25,q.y);gl_FragColor=vec4(vec3(.004,.007,.009),a*uOp);}' })); this.shade.layers.set(1); this.shade.renderOrder = -2; this.scene.add(this.shade);
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uOp: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 vUv;uniform float uOp;void main(){vec2 q=abs(vUv*2.-1.);float a=smoothstep(1.,.3,q.x)*smoothstep(1.,.25,q.y);gl_FragColor=vec4(vec3(.004,.007,.009),a*uOp);}' })); this.shade.renderOrder = 998; this.scene.add(this.shade);
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLOOR); this.hit = new THREE.Vector3(); this.lastRip = new THREE.Vector3(99, 0, 99); this.nextDrip = 1;
     this.warm = new THREE.Color(1, 0.66, 0.36); this.cool = new THREE.Color(0.5, 0.8, 1); this.era = items.map((_, i) => new THREE.Color(ERA[i % ERA.length])); this.eraNow = new THREE.Color(); this.arrived = -1; this.cascade = -99;
   }
@@ -132,10 +134,10 @@ export class Timeline {
     if (ctx.pointerSeen && !ctx.overUI && p > 0.05 && p < 0.97) { this.ray.setFromCamera(ctx.ndc, c); if (this.ray.ray.intersectPlane(this.plane, this.hit) && this.hit.distanceTo(this.lastRip) > 0.35 && t - (this.ripAt ?? 0) > 0.12) { this.ripple(this.hit.x, this.hit.z, 0.55, t); this.lastRip.copy(this.hit); this.ripAt = t; } }
     if (t > this.nextDrip && !ctx.calm) { this.ripple((Math.random() - 0.5) * 1.6, z - 2.5 - Math.random() * 7, 0.7, t); this.nextDrip = t + 0.7 + Math.random() * 1.6; }
     const su = this.streaks.material.uniforms; su.uZ.value = z; su.uA.value.copy(this.cool).lerp(this.eraNow, 0.4); su.uB.value.copy(this.eraNow); { const m = this.marks[i], U = this.shade.material.uniforms, on = clamp(1 - Math.abs(f) * 3.2) * smooth(A0 * 0.5, A0, p) * (1 - smooth(A1 + 0.02, A1 + 0.1, p)); U.uOp.value = on * 0.62; this.shade.visible = on > 0.01; const w = Math.max(m.title.w, m.text.w) + 0.5, x = (this.tall ? -this.lim / 2 : -1.55) - 0.45; this.shade.scale.set(w, m.te + m.text.h + 1.15, 1); this.shade.position.set(x + w / 2, m.text.mesh.position.y + 0.45, m.z - 0.02); }
-    this.motes.mesh.position.z = z - 4; this.motes.update(ctx, t * 0.01, 4.4); this.mat.uniforms.uTime.value = t; this.mat.uniforms.uCheap.value = this.mat.uniforms.uLite.value = ctx.lite;
+    this.motes.mesh.position.z = z - 4; this.motes.update(ctx, t * 0.01, 4.4); this.mat.uniforms.uTime.value = t; this.mat.uniforms.uCheap.value = this.mat.uniforms.uLite.value = ctx.lite; detail(this.rings, ctx.lite);
   }
   render(ctx, stage, target) {
-    const { gl } = ctx, w = ctx.w >> (1 + ctx.lite), h = ctx.h >> (1 + ctx.lite); if (this.refl.width !== w || this.refl.height !== h) this.refl.setSize(w, h);
+    const { gl } = ctx, k = [1, 2, 2, 3][ctx.lite], w = ctx.w >> k, h = ctx.h >> k; if (this.refl.width !== w || this.refl.height !== h) this.refl.setSize(w, h);
     this.floor.visible = false; this.digits.forEach((m) => { m.visible = false; }); const sv = this.shade.visible; this.shade.visible = false; this.world.scale.y = -1; this.world.position.y = 2 * FLOOR; this.world.updateMatrixWorld(true); gl.setRenderTarget(this.refl); gl.clear(); this.cam.layers.enable(1); gl.render(this.scene, this.cam); this.cam.layers.set(0);
     this.world.scale.y = 1; this.world.position.y = 0; this.world.updateMatrixWorld(true); this.floor.visible = true; this.shade.visible = sv; this.digits.forEach((m) => { m.visible = true; }); const u = this.floor.material.uniforms; u.uRes.value.set(ctx.w, ctx.h); u.uCam.value.copy(this.cam.position);
     stage.world(gl, this.scene, this.cam, target, { focus: 4.4, aperture: 0.022, max: 0.009, text: true });

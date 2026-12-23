@@ -4,6 +4,7 @@ import { Backdrop } from '../objects/backdrop.js';
 import { Motes } from '../objects/motes.js';
 import { Bubbles } from '../objects/bubbles.js';
 import { Label } from '../objects/label.js';
+import { ink, onScreen } from '../core/ink.js';
 import { clamp, smooth, lerp, damp } from '../core/math.js';
 
 const S = 0.2; // one key in scene units
@@ -31,7 +32,7 @@ function underwater(material, shared, layer, recolor, edge) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCw,vCn;uniform sampler2D tCaus;uniform float uCT,uCaus,uScan,uScanX,uKS,uWP,uWR,uWOn,uWFade,uLayer,uRecol,uEdge;uniform vec3 uOrigin,uAx,uAz,uCyan,uFrom,uTo,uHot2,uSrc[10];')
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 kw=vCw-uOrigin;float kbx=dot(kw,uAx)/uKS,kbz=dot(kw,uAz)/uKS,kbF=-99.;
-      for(int i=0;i<10;i++){float r=(uWP-uSrc[i].z-uLayer*.024)*uWR;if(r>0.)kbF=max(kbF,r-length(vec2(kbx-uSrc[i].x,(kbz-uSrc[i].y)*1.1)));}
+      if(uWP>.62)kbF=99.;else for(int i=0;i<10;i++){float r=(uWP-uSrc[i].z-uLayer*.024)*uWR;if(r>0.)kbF=max(kbF,r-length(vec2(kbx-uSrc[i].x,(kbz-uSrc[i].y)*1.1)));}
       float kbW=smoothstep(-.5,1.1,kbF);if(uRecol>.5&&uWOn>.5)diffuseColor.rgb=mix(uFrom,uTo,kbW);`).replace('#include <aomap_fragment>', `
       totalEmissiveRadiance+=uHot2*(exp(-kbF*kbF*2.2)*.22+exp(-kbF*kbF*14.)*.5)*uWOn*uWFade*uEdge;
       vec2 cp=vCw.xz*.55+vec2(vCw.y*.2,0.);float c1=texture2D(tCaus,cp+vec2(uCT*.021,uCT*.013)).x,c2=texture2D(tCaus,cp*1.37+vec2(-uCT*.017,uCT*.019)+.5).y;
@@ -53,7 +54,7 @@ export class Showcase {
   constructor(A, copy, q) {
     this.copy = copy; this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 40); this.scene = new THREE.Scene(); this.scene.environment = A.studio.pmrem; this.scene.environmentIntensity = 0.85;
     this.bg = new Backdrop({ a: '#2b8193', b: '#0e2442', rays: 1.4, from: [0.08, 1.15] }); this.bg.pass.uniforms.uGain.value = 1.15;
-    this.kb = new Keyboard(A); this.holder = new THREE.Group(); this.holder.add(this.kb.group); this.kb.group.scale.setScalar(S);
+    this.kb = A.keyboard ?? new Keyboard(A); this.holder = new THREE.Group(); this.holder.add(this.kb.group); this.kb.group.scale.setScalar(S);
     this.key = new THREE.DirectionalLight(0xdff4ff, 3.0); this.key.position.set(-1.6, 7, 2.2); this.key.castShadow = true; this.key.shadow.mapSize.set(q.shadow, q.shadow); Object.assign(this.key.shadow.camera, { left: -2.4, right: 2.4, top: 2.2, bottom: -2.2, near: 1, far: 14 }); this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 0.012; this.key.shadow.radius = 5;
     this.rim = new THREE.DirectionalLight(0x6fc7ff, 2.6); this.rim.position.set(4, 2.2, -4.5);
     this.torch = new THREE.SpotLight(0xfff3df, 0, 0, 0.2, 0.85, 0); this.scene.add(this.torch, this.torch.target);
@@ -68,13 +69,13 @@ export class Showcase {
     const recol = new Map([[this.kb.bodyMat, 'body'], [this.kb.plateMat, 'plate'], [this.kb.stemMat, 'stem']]); this.recol = [];
     this.scans = this.kb.layers.map(([obj], li) => { const mats = new Set(); obj.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => mats.add(m)); }); return [...mats].map((m) => { const u = underwater(m, this.water, li, recol.has(m), li === 0 ? 0 : 1); if (recol.has(m)) this.recol.push([u, recol.get(m)]); return u.uScan; }); });
 
-    this.notes = copy.layers.map(() => ({ head: new Label({ gain: 0.95, weight: 400, depthTest: false, sharp: true }), body: new Label({ gain: 0.6, weight: 400, leading: 1.5, pad: 1, depthTest: false, sharp: true }) })); this.notes.forEach((n) => { n.head.mesh.renderOrder = n.body.mesh.renderOrder = 10; this.scene.add(n.head.mesh, n.body.mesh); });
+    this.notes = copy.layers.map(() => ({ head: new Label({ gain: 0.95, weight: 400, depthTest: false }), body: new Label({ gain: 0.6, weight: 400, leading: 1.5, pad: 1, depthTest: false }) })); this.notes.forEach((n) => { n.head.mesh.renderOrder = n.body.mesh.renderOrder = 10; this.scene.add(n.head.mesh, n.body.mesh); });
     // a leader from the layer being read to its caption, with a bead of light at each end
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    this.leader = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); this.leader.frustumCulled = false; this.leader.layers.set(1); this.leader.renderOrder = 11;
+    this.leader = new THREE.Line(lg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uOp: { value: 0 }, uScreen: onScreen }, vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uOp;${ink}void main(){gl_FragColor=vec4(ink(vec3(.212,.716,1.)),ink(uOp));}` })); this.leader.frustumCulled = false; this.leader.layers.set(1); this.leader.renderOrder = 11;
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-    this.beads = new THREE.Points(dg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOp: { value: 0 }, uH: { value: 1000 } },
-      vertexShader: 'uniform float uH;void main(){gl_PointSize=uH*.012;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uOp;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;gl_FragColor=vec4(vec3(.5,.88,1.)*(smoothstep(1.,0.,r)*.6+smoothstep(.25,0.,r))*uOp,1.);}' }));
+    this.beads = new THREE.Points(dg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOp: { value: 0 }, uH: { value: 1000 }, uScreen: onScreen },
+      vertexShader: 'uniform float uH,uScreen;void main(){gl_PointSize=uH*.012*max(uScreen,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uOp;${ink}void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;gl_FragColor=vec4(ink(vec3(.5,.88,1.)*(smoothstep(1.,0.,r)*.6+smoothstep(.25,0.,r))*uOp),1.);}` }));
     this.beads.frustumCulled = false; this.beads.layers.set(1); this.beads.renderOrder = 11; this.scene.add(this.leader, this.beads);
 
     // the word: letters of light that float up out of the keys
@@ -97,6 +98,9 @@ export class Showcase {
     this.flash = new THREE.PointLight(0xffdcb8, 0, 2.6, 2); this.scene.add(this.flash); this.lastP = 0; this.flashAt = -9; this.tint = new THREE.Color();
   }
 
+  /** Decided once, before the shaders are built: a weaker machine leaves out the second, clear coat of lacquer and gets a smaller shadow. */
+  ease(lite) { if (lite < 2) return; this.kb.group.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.clearcoat = 0; }); }); this.key.shadow.mapSize.setScalar(Math.min(1024, this.key.shadow.mapSize.x)); this.slowShadow = true; }
+
   layout(ctx) {
     const tall = (this.tall = ctx.aspect < 0.95); this.cam.aspect = ctx.aspect; this.back = tall ? 2.35 : ctx.aspect < 1.45 ? 1.2 : 1; this.cam.updateProjectionMatrix();
     const D = 7.6, vh = 2 * Math.tan((15 * Math.PI) / 180) * D, vw = vh * ctx.aspect, px = ctx.H / vh; this.vh = vh; this.vw = vw;
@@ -106,11 +110,11 @@ export class Showcase {
   /** A letter of light. from: the key it rises out of (-1: already in place). */
   letter(ch, key) {
     const i = Math.max(0, CHARS.indexOf(ch)), m = new THREE.Mesh(this.glyphGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-      uniforms: { t: { value: this.atlas }, uCell: { value: new THREE.Vector2(i % AC, Math.floor(i / AC)) }, uOp: { value: 0 }, uC: { value: new THREE.Color() }, uWave: { value: 0 }, uTime: { value: 0 } },
+      uniforms: { t: { value: this.atlas }, uCell: { value: new THREE.Vector2(i % AC, Math.floor(i / AC)) }, uOp: { value: 0 }, uC: { value: new THREE.Color() }, uWave: { value: 0 }, uTime: { value: 0 }, uScreen: onScreen },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform vec2 uCell;uniform float uOp,uWave,uTime;uniform vec3 uC;
+      fragmentShader: `varying vec2 vUv;uniform sampler2D t;uniform vec2 uCell;uniform float uOp,uWave,uTime;uniform vec3 uC;${ink}
         void main(){vec2 u=vUv+vec2(sin(vUv.y*14.+uTime*3.)*.012,0.)*uWave;vec2 a=vec2((uCell.x+u.x)/${AC}.,1.-(uCell.y+1.-u.y)/${AR}.);float s=texture2D(t,a).a,h=texture2D(t,a,3.).a;   // seen through water: it wavers
-          gl_FragColor=vec4(uC*(s*1.25+h*.7)*uOp,1.);}` }));
+          gl_FragColor=vec4(ink(uC*(s*1.25+h*.7)*uOp),1.);}` }));
     m.frustumCulled = false; m.layers.set(1); m.renderOrder = 12; this.scene.add(m);
     const L = { ch, m, key, age: key < 0 ? 9 : 0, pos: new THREE.Vector3(), from: new THREE.Vector3(), dying: 0, seed: Math.random() * 6 }; if (key >= 0) this.keyPoint(key, L.from); return L;
   }
@@ -172,7 +176,7 @@ export class Showcase {
         const Q = this.beads.geometry.attributes.position; Q.setXYZ(0, A.x, A.y, A.z); Q.setXYZ(1, B.x, B.y, B.z); Q.needsUpdate = true;
       }
     }); this.note = p > 0.4 && p < 0.74 ? clamp(Math.round(s), 0, n - 1) : -1;
-    this.leader.material.opacity = lead * 0.7; this.beads.material.uniforms.uOp.value = lead; this.beads.material.uniforms.uH.value = ctx.h; W.uScanX.value = ((t * 0.38) % 1) * 20 - 10;
+    this.leader.material.uniforms.uOp.value = lead * 0.7; this.beads.material.uniforms.uOp.value = lead; this.beads.material.uniforms.uH.value = ctx.h; W.uScanX.value = ((t * 0.38) % 1) * 20 - 10;
 
     // the torch: where your pointer points, a beam from just behind your shoulder
     const torchOn = canHover && ctx.pointerSeen && !ctx.overUI && p > 0.12 ? 1 : 0; this.torchK = damp(this.torchK ?? 0, torchOn, 4, dt); this.torch.intensity = this.torchK * 9;
@@ -204,11 +208,11 @@ export class Showcase {
     });
 
     // the bubbles: rise, wobble, and are gone
-    for (let j = 0; j < this.bN; j++) { if (this.bLife[j] <= 0) continue; this.bLife[j] -= dt; const o = j * 3; this.bVel[o + 1] += dt * 0.25; this.bVel[o] *= 1 - dt * 1.5; this.bVel[o + 2] *= 1 - dt * 1.5; this.bPos[o] += (this.bVel[o] + Math.sin(t * 6 + j) * 0.04) * dt; this.bPos[o + 1] += this.bVel[o + 1] * dt; this.bPos[o + 2] += this.bVel[o + 2] * dt; if (this.bLife[j] <= 0) this.bSize[j] = 0; }
-    this.puffs.geometry.attributes.position.needsUpdate = true; this.puffs.geometry.attributes.aS.needsUpdate = true; this.puffs.material.uniforms.uH.value = ctx.h;
+    let any = false; for (let j = 0; j < this.bN; j++) { if (this.bLife[j] <= 0) continue; any = true; this.bLife[j] -= dt; const o = j * 3; this.bVel[o + 1] += dt * 0.25; this.bVel[o] *= 1 - dt * 1.5; this.bVel[o + 2] *= 1 - dt * 1.5; this.bPos[o] += (this.bVel[o] + Math.sin(t * 6 + j) * 0.04) * dt; this.bPos[o + 1] += this.bVel[o + 1] * dt; this.bPos[o + 2] += this.bVel[o + 2] * dt; if (this.bLife[j] <= 0) this.bSize[j] = 0; }
+    if (any) { this.puffs.geometry.attributes.position.needsUpdate = true; this.puffs.geometry.attributes.aS.needsUpdate = true; } this.puffs.visible = any; this.puffs.material.uniforms.uH.value = ctx.h;
 
     ctx.pals?.update(ctx, this.scene, c, 'build', Math.max(2.2, this.focus ?? 6), smooth(0.1, 0.2, p) * smooth(1, 0.93, p)); this.hot = false; if (canHover && this.live) { this.ray.setFromCamera(ctx.ndc, c); this.hot = this.ray.intersectObjects(this.kb.caps.children, false).length > 0; }
     this.aperture = lerp(this.tall ? 0.03 : 0.06, 0.010, smooth(0.12, 0.32, p)); this.focus = p < 0.3 ? lerp(2.75, 6.3, smooth(0.14, 0.3, p)) : c.position.length() - 0.1;
   }
-  render(ctx, stage, target) { const g = ctx.gl; g.shadowMap.enabled = true; stage.world(g, this.scene, this.cam, target, { focus: this.focus, aperture: this.aperture, max: 0.016, text: true }); g.shadowMap.enabled = false; }
+  render(ctx, stage, target) { const g = ctx.gl; g.shadowMap.enabled = true; if (this.slowShadow) { this.key.shadow.autoUpdate = false; this.key.shadow.needsUpdate = ctx.frame % 2 === 0 || !this.key.shadow.map; } stage.world(g, this.scene, this.cam, target, { focus: this.focus, aperture: this.aperture, max: 0.016, text: true }); g.shadowMap.enabled = false; }
 }

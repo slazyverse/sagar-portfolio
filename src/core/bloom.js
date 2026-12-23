@@ -16,7 +16,9 @@ export class Bloom {
       gl_FragColor=vec4(texture2D(tHi,vUv).rgb+c/16.*uMix,1.);}`,
     { t: { value: null }, tHi: { value: null }, uPx: { value: new THREE.Vector2() }, uMix: { value: 0.9 } });
   }
-  setSize(w, h) {
+  /** wide: start from a quarter of the size instead of half (weaker machines). */
+  setSize(w, h, wide = false) {
+    if (wide) { w >>= 1; h >>= 1; }
     for (let i = 0; i < this.levels; i++) {
       w = Math.max(2, w >> 1); h = Math.max(2, h >> 1);
       this.down[i].setSize(w, h); this.up[i]?.setSize(w, h);

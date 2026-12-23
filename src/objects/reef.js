@@ -61,7 +61,7 @@ function grow(total) {
     const a = R() * TAU, r = 2.0 + R() * 4.8, x0 = Math.cos(a) * r * 1.15, z0 = Math.sin(a) * r * 0.9 - 2, y0 = floorAt(x0, z0); if (z0 > 5) continue;
     if (i % 2) { const s = 0.22 + R() * 0.5, [c, t] = hues[Math.floor(R() * hues.length)], n = Math.round(900 * s); for (let j = 0; j < n; j++) { const u = R() * TAU, v = Math.acos(R()), nx = Math.sin(v) * Math.cos(u), ny = Math.cos(v), nz = Math.sin(v) * Math.sin(u), g = Math.sin(noise(nx * 3 + i, nz * 3) * 22), q = s * (1 + 0.035 * g); put(x0 + nx * q, y0 + ny * q * 0.75 - 0.05, z0 + nz * q, nx, ny, nz, mixc(c, t, g > 0 ? 0.45 : 0).map((x) => x * (g > 0 ? 0.95 : 0.35)), 0.3 + R() * 0.3); } } else { const [c, t] = hues[Math.floor(R() * hues.length)], m = 4 + Math.floor(R() * 4); for (let q = 0; q < m; q++) { const px = x0 + (R() - 0.5) * 0.4, pz = z0 + (R() - 0.5) * 0.4, H = 0.3 + R() * 0.6, rad = 0.05 + R() * 0.045; for (let j = 0; j < 260 * H + 40; j++) { const u = R() * TAU, v = Math.pow(R(), 0.8), rr = rad * (0.8 + 0.35 * v); put(px + Math.cos(u) * rr, y0 + v * H, pz + Math.sin(u) * rr, Math.cos(u), 0.15, Math.sin(u), mixc(c, t, v * v).map((x) => x * (0.45 + 0.6 * v)), 0.3 + R() * 0.3, v * 0.05); } } }
   }
-  shuffle(k, [[pos, 3], [col, 4], [nor, 4], [rnd, 2]]); for (const [from, to] of [[0, 0.3], [0.3, 0.5], [0.5, 1]]) nearFirst(Math.floor(k * from), Math.floor(k * to), pos, [[pos, 3], [col, 4], [nor, 4], [rnd, 2]]);
+  shuffle(k, [[pos, 3], [col, 4], [nor, 4], [rnd, 2]]); for (const [from, to] of [[0, 0.2], [0.2, 0.32], [0.32, 0.5], [0.5, 1]]) nearFirst(Math.floor(k * from), Math.floor(k * to), pos, [[pos, 3], [col, 4], [nor, 4], [rnd, 2]]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aN', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aR', new THREE.BufferAttribute(rnd, 2, true)); g.setDrawRange(0, k); g.userData.n = k; return (shared = g);
 }
 
@@ -94,7 +94,7 @@ export class Reef {
           vec2 gap=w.xy-vec2(0.,uLamp.y);float gl0=length(gap*vec2(1.,.96));w.xy+=gap/max(gl0,.05)*max(1.42-gl0,0.)*smoothstep(-5.,-2.,w.z);      // nothing drifts across the logo
           // a wave of colour: spheres swell and glow as it goes by, in drifting patches
           float d0=length(w.xyz-uLamp),band=exp(-pow((d0-uWave.x)*.95,2.))*uWave.y;if(band>.01)band*=smoothstep(.46,.62,texture2D(tNoise,w.xy*.085+w.z*.05+uTime*.01).x);
-          vec4 m=viewMatrix*w;vec4 c=projectionMatrix*m;vec2 s=c.xy/c.w*.5+.5;vec2 fl=texture2D(tFluid,s).xy;float push=min(length(fl),1.6);
+          vec4 m=viewMatrix*w;vec4 c=projectionMatrix*m;if(max(abs(c.x),abs(c.y))>c.w*1.14){gl_Position=vec4(9.,9.,9.,1.);gl_PointSize=0.;return;}vec2 s=c.xy/c.w*.5+.5;vec2 fl=texture2D(tFluid,s).xy;float push=min(length(fl),1.6);
           m.xy+=fl*(.16+.30*r2);m.z+=push*.25*(r2-.3);band=max(band,smoothstep(.12,1.1,push)*step(.62,r2)*.62);
           vec3 lv=(viewMatrix*vec4(uLamp,1.)).xyz-m.xyz;float dist=length(lv);
           float lit=smoothstep(-1.5,1.5,-lv.z*-1.)*.94+.06;                                        // in front of the light: a dark shape against it
@@ -115,7 +115,7 @@ export class Reef {
   }
   /** grow: 0 a few loose spheres, 1 the whole garden. light: how strongly the video lights it. */
   update(ctx, { grow, loose, light, fade = 1, narrow = 0 }) {
-    const u = this.u; u.uNarrow.value = narrow; const t = ctx.time, g = this.points.geometry; g.drawRange.count = Math.floor(g.userData.n * [1, 0.5, 0.34][ctx.lite]); u.uSize.value = [1, 1.14, 1.34][ctx.lite]; /* fewer spheres, but bigger: the garden stays full */ u.uTime.value = t; u.uH.value = ctx.h; u.uGrow.value = grow; u.uLoose.value = loose; u.uLight.value = light; u.uFade.value = fade; u.uAmb.value.copy(ctx.amb); u.tSoft.value = ctx.reelSoft; u.tFluid.value = ctx.fluid;
+    const u = this.u; u.uNarrow.value = narrow; const t = ctx.time, g = this.points.geometry; g.drawRange.count = Math.floor(g.userData.n * [1, 0.5, 0.32, 0.2][ctx.lite]); u.uSize.value = [1, 1.14, 1.34, 1.56][ctx.lite]; /* fewer spheres, but bigger: the garden stays full */ u.uTime.value = t; u.uH.value = ctx.h; u.uGrow.value = grow; u.uLoose.value = loose; u.uLight.value = light; u.uFade.value = fade; u.uAmb.value.copy(ctx.amb); u.tSoft.value = ctx.reelSoft; u.tFluid.value = ctx.fluid;
     const w = u.uWave.value; if (t > this.next) { this.next = t + 4.2 + Math.random() * 2; w.x = 0; u.uTone.value.copy(this.tones[this.k++ % this.tones.length]); } w.x += ctx.dt * 2.6; w.y = Math.max(0, 1 - w.x / 11) * (ctx.calm ? 0.3 : 1);
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { common, env } from '../core/glsl.js';
+import { detail } from '../core/lod.js';
 
 export const SWIM = {
   // Flippers beat like wings with the tips trailing; hind flippers steer.
@@ -79,7 +80,7 @@ export class Visitors {
       a.vel.lerp(v, 1 - Math.exp(-ctx.dt * (a.scared ? 4.5 : 1.4))); a.pos.addScaledVector(a.vel, ctx.dt);
       const want = this.z.copy(a.vel).normalize(), cross = a.dir.x * want.z - a.dir.z * want.x; a.dir.lerp(want, 1 - Math.exp(-ctx.dt * (a.scared ? 6 : 2))).normalize(); a.turn += (THREE.MathUtils.clamp(cross * 6, -1, 1) - a.turn) * Math.min(1, ctx.dt * 4); a.ph += ctx.dt * a.beat * (0.75 + 0.55 * (power - 1) * 0.6 + 0.25);
       const x = a.dir, z = new THREE.Vector3().crossVectors(x, this.y).normalize(), y = new THREE.Vector3().crossVectors(z, x); this.m4.makeBasis(x, y, z); m.quaternion.setFromRotationMatrix(this.m4); this.q.setFromAxisAngle(this.z.set(1, 0, 0), a.turn * 0.55 + (a.kind === 'turtle' ? 0.34 * a.side * -1 : a.kind === 'manta' ? a.turn * 0.4 + 0.12 * Math.sin(t * 0.4) : 0.1 * Math.sin(t))); m.quaternion.multiply(this.q); m.position.copy(a.pos); m.scale.setScalar(a.scale);
-      const u = m.userData.u; u.uPh.value = a.ph; u.uTurn.value = a.turn; u.uTime.value = t; u.uAmb.value.copy(ctx.amb); m.visible = true;
+      const u = m.userData.u; u.uPh.value = a.ph; u.uTurn.value = a.turn; u.uTime.value = t; u.uAmb.value.copy(ctx.amb); m.visible = true; detail(m.geometry, ctx.lite);
       if (Math.abs(a.pos.x - cam.position.x) > w + a.scale * 1.5 || Math.abs(a.pos.y - cam.position.y) > h + a.scale * 1.5) { a.on = false; m.visible = false; a.wait = a.again(); }
     }
   }

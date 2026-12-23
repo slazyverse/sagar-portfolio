@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass } from '../core/pass.js';
+import { Pass, rt } from '../core/pass.js';
 import { common } from '../core/glsl.js';
 
 /** Deep, dark water: light falls in shafts from somewhere above and dies away with depth. */
@@ -15,7 +15,13 @@ export class Backdrop {
         vec3 c=vec3(.0011,.0020,.0029)+uA*a*a*.62+uA*shaft*exp(-r*1.25)*a*.85*uRays+uB*g*g*.36+uAmb*(a*a+g*g)*.10;
         gl_FragColor=vec4(c*uGain,1.);}`,
     { uTime: { value: 0 }, uAsp: { value: 1 }, uRays: { value: rays }, uGain: { value: 1 }, uFrom: { value: new THREE.Vector2(...from) }, uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uAmb: { value: new THREE.Color() }, tNoise: { value: null } });
-    this.mesh = this.pass.mesh;
+    this.mesh = this.pass.mesh; this.full = this.pass.material; this.half = null;
   }
-  update(ctx) { const u = this.pass.uniforms; u.uTime.value = ctx.time; u.uAsp.value = ctx.aspect; u.uAmb.value.copy(ctx.amb); u.tNoise.value = ctx.assets.noise; }
+  /** Water this soft has no detail to lose: weaker machines draw it small, once, and stretch it. */
+  shrink(ctx) {
+    const small = ctx.lite > 1; if (small && !this.half) { this.half = rt(1, 1); this.copy = new Pass('varying vec2 vUv;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.);}', { t: { value: this.half.texture } }); }
+    if (!small) { this.mesh.material = this.full; return; } const w = Math.max(2, ctx.w >> 2), h = Math.max(2, ctx.h >> 2); if (this.half.width !== w || this.half.height !== h) this.half.setSize(w, h);
+    this.copy.mesh.material = this.full; this.copy.render(ctx.gl, this.half); this.copy.mesh.material = this.copy.material; this.mesh.material = this.copy.material;
+  }
+  update(ctx) { const u = this.pass.uniforms; u.uTime.value = ctx.time; u.uAsp.value = ctx.aspect; u.uAmb.value.copy(ctx.amb); u.tNoise.value = ctx.assets.noise; this.shrink(ctx); }
 }

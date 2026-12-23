@@ -12,9 +12,9 @@ export class Swarm {
     let seed = 11; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const T = new Float32Array(count * 4), Q = new Float32Array(count * 4), form = Math.floor(count * 0.5);
     for (let i = 0; i < count; i++) {
-      if (i < form) { const want = R() * sum; let lo = 0, hi = cdf.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < want) lo = m + 1; else hi = m; } const t = tris[lo]; let u = R(), v = R(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const p = t.v[0].clone().addScaledVector(new THREE.Vector3().subVectors(t.v[1], t.v[0]), u).addScaledVector(new THREE.Vector3().subVectors(t.v[2], t.v[0]), v); T.set([p.x, p.y, p.z, t.pi], i * 4); }
-      else T.set([0, 0, 0, 3], i * 4);
-      Q.set([R(), R(), R(), R()], i * 4);
+      if (i < form) { const want = R() * sum; let lo = 0, hi = cdf.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < want) lo = m + 1; else hi = m; } const t = tris[lo]; let u = R(), v = R(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const [a, b, c] = t.v, w = 1 - u - v, k = i * 4; T[k] = a.x * w + b.x * u + c.x * v; T[k + 1] = a.y * w + b.y * u + c.y * v; T[k + 2] = a.z * w + b.z * u + c.z * v; T[k + 3] = t.pi; }
+      else T[i * 4 + 3] = 3;
+      for (let c = 0; c < 4; c++) Q[i * 4 + c] = R();
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); g.setAttribute('aT', new THREE.BufferAttribute(T, 4)); g.setAttribute('aR', new THREE.BufferAttribute(Q, 4)); g.userData.n = count;
     this.u = {
@@ -55,6 +55,6 @@ export class Swarm {
   update(ctx, { form, lure, hand, focus }) {
     const u = this.u, m = this.mark; m.group.updateMatrixWorld(true); u.uMA.value.copy(m.ringA.matrixWorld); u.uMB.value.copy(m.ringB.matrixWorld); u.uMM.value.copy(m.mark.matrixWorld);
     u.uTime.value = ctx.time; u.tFluid.value = ctx.fluid; u.uH.value = ctx.h; u.uForm.value = form; u.uFocus.value = focus; u.uLure.value.lerp(lure, Math.min(1, ctx.dt * 6)); u.uHand.value += (hand - u.uHand.value) * Math.min(1, ctx.dt * 3);
-    const g = this.mesh.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.6, 0.4][ctx.lite ?? 0]));
+    const g = this.mesh.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.6, 0.42, 0.32][ctx.lite ?? 0]));
   }
 }

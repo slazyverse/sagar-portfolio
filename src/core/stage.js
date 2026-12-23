@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Pass, rt } from './pass.js';
+import { onScreen } from './ink.js';
 
 /** Camera-lens blur. Works at half size, then blends with the sharp image by how far out of focus each pixel is. */
 export class Lens {
@@ -40,7 +41,7 @@ export class Slot {
 export class Stage {
   constructor(samples) {
     const depth = () => { const d = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; return d; };
-    this.samples = samples; this.lite = 0; this.direct = false;
+    this.samples = this.now = samples; this.lite = 0; this.direct = false; this.later = 0; this.words = null;
     this.raw = rt(1, 1, { depthBuffer: true, depthTexture: depth(), samples });
     this.back = rt(1, 1, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, resolveDepthBuffer: false });
     this.norm = rt(1, 1, { depthBuffer: true });
@@ -55,22 +56,27 @@ export class Stage {
   setSize(w, h) { for (const t of [this.raw, this.back, this.norm, this.lens]) t.setSize(w, h); }
   /** Without the lens, scenes are drawn straight into the buffer the glass looks through, so that one has to be antialiased itself. */
   setLite(lite, ...slots) {
-    this.lite = lite; const direct = lite > 0; if (direct === this.direct) return; this.direct = direct; const n = direct ? Math.min(2, this.samples) : this.samples;
+    this.lite = lite; const direct = lite > 0, n = lite > 2 ? 0 : direct ? Math.min(2, this.samples) : this.samples; if (direct === this.direct && n === this.now) return; this.direct = direct; this.now = n;
     slots.forEach((s) => s.smooth(n)); this.back.samples = direct ? n : 0; this.back.depthBuffer = direct; this.back.dispose(); if (direct) { this.raw.dispose(); this.lens.half.dispose(); this.lens.blur.dispose(); }
   }
+
+  /** Captions sit on layer 1: always on top, never blurred. */
+  lift(scene) { if (scene.userData.topped) return; scene.userData.topped = true; scene.traverse((o) => { if (o.layers.mask === 2 && o.material) { o.material.depthTest = false; o.renderOrder += 1000; } }); }
 
   /** A whole scene through the lens, straight to a slot (or a plain target). */
   world(gl, scene, camera, out, { focus, aperture = 0, max, text = false }) {
     const lens = aperture > 0 && !this.lite, target = out.use ? out.use(lens) : out;
-    if (text && !scene.userData.topped) { scene.userData.topped = true; scene.traverse((o) => { if (o.layers.mask === 2 && o.material) { o.material.depthTest = false; o.renderOrder += 1000; } }); } // captions sit on layer 1: always on top, never blurred
+    if (text) { this.lift(scene); if (this.later) { this.words = [scene, camera]; text = false; } }
     if (lens) {
       gl.setRenderTarget(this.raw); gl.clear(); gl.render(scene, camera); this.lens.render(gl, this.raw, target, camera, focus, aperture, max);
       if (text) { camera.layers.set(1); gl.setRenderTarget(target); gl.render(scene, camera); camera.layers.set(0); }
     } else { if (text) camera.layers.enable(1); gl.setRenderTarget(target); gl.clear(); gl.render(scene, camera); if (text) camera.layers.set(0); }
   }
+  /** The words, on top of the finished picture. */
+  print(gl) { if (!this.words) return; const [scene, camera] = this.words; this.words = null; onScreen.value = this.later; camera.layers.set(1); gl.setRenderTarget(null); gl.render(scene, camera); camera.layers.set(0); onScreen.value = 0; }
   /** back: drawn first, lens-blurred, and seen through any glass. glass: glass meshes. front: drawn last, always sharp. */
-  layers(gl, camera, out, { back, glass, front, focus, aperture = 0, max }) {
-    this.world(gl, back, camera, this.back, { focus, aperture: this.lite ? 0 : aperture || 1e-9, max });
+  layers(gl, camera, out, { back, glass, front, focus, aperture = 0, max, text = false }) {
+    this.world(gl, back, camera, this.back, { focus, aperture: this.lite ? 0 : aperture || 1e-9, max, text: text && !front }); if (text && front) { this.lift(front); if (this.later) this.words = [front, camera]; else camera.layers.enable(1); }
     const B = this.blit.mesh, top = front?.children.length ? front : null;
     if (glass) {
       B.visible = false; glass.overrideMaterial = this.backNormals;
@@ -79,6 +85,6 @@ export class Stage {
     }
     // the picture behind goes in as the first thing in the same draw, so the antialiased buffer is resolved once, not three times
     const target = out.use(false), first = glass ?? top; if (B.parent !== first) first.add(B); this.blit.uniforms.t.value = this.back.texture;
-    gl.setRenderTarget(target); gl.clear(); gl.render(first, camera); if (glass && top) gl.render(top, camera);
+    gl.setRenderTarget(target); gl.clear(); gl.render(first, camera); if (glass && top) gl.render(top, camera); camera.layers.set(0);
   }
 }

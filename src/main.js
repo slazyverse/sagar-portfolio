@@ -8,7 +8,9 @@ import { Composite } from './core/composite.js';
 import { Stage, Slot } from './core/stage.js';
 import { Clip, SoftClip } from './core/media.js';
 import { Quality } from './core/quality.js';
-import { model, image, panorama, lightmaps, noiseTexture } from './core/assets.js';
+import { lighter } from './core/lod.js';
+import { model, panorama, lightmaps, noiseTexture, pause } from './core/assets.js';
+import { Keyboard } from './objects/keyboard.js';
 import { Hero } from './scenes/hero.js';
 import { Intro } from './scenes/intro.js';
 import { portraitData } from './objects/portrait.js';
@@ -75,55 +77,60 @@ async function start() {
     pointer: new THREE.Vector2(0.5, 0.5), ndc: new THREE.Vector2(), soft: new THREE.Vector2(), amb: new THREE.Color(0.01, 0.03, 0.035), avg: new THREE.Color(0, 0, 0),
   };
   const fluid = new Fluid(), comp = new Composite(), stage = new Stage(q.samples), loader = new Loader($('#count')), sound = new Sound();
-  const quality = new Quality(gl, { min: touch ? 0.8 : 0.62, max: touch ? dpr : Math.max(dpr, Math.min(2, dpr * 1.5)), start: touch ? Math.min(dpr, 1.5) : dpr, budget: touch ? 11 : 8 });
-  quality.start = quality.scale;
+  // crisp: how sharp the scenes have to be before the eye notices (the last pass sharpens and fills the screen's own pixels). A big window counts by its number of pixels.
+  // bare: the browser is drawing without a graphics chip at all (acceleration switched off, or an old driver). The processor can only manage a much smaller picture.
+  const X = gl.getContext(), info = X.getExtension('WEBGL_debug_renderer_info'), chip = String(info ? X.getParameter(info.UNMASKED_RENDERER_WEBGL) : X.getParameter(X.RENDERER)), bare = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(chip);
+  const fill = (px) => Math.sqrt(px / (view.w * view.h)), quality = new Quality(gl, bare ? { min: Math.min(dpr, fill(1.3e5)), crisp: Math.min(dpr, fill(2.6e5)), max: Math.min(dpr, fill(5e5)), start: Math.min(dpr, fill(2.6e5)), slow: true } : touch ? { min: Math.min(dpr, 0.85), crisp: Math.min(dpr, 1.35), max: dpr, start: Math.min(dpr, 1.5) } : { min: clamp(fill(6.2e5), 0.45, dpr), crisp: clamp(fill(1.5e6), 0.6, dpr), max: Math.max(dpr, Math.min(2, dpr * 1.5)), start: dpr });
   // ?stats in the address shows which GPU draws the page, the render scale and the lite level (for checking a visitor's machine).
-  if (/[?&]stats\b/.test(location.search)) { const x = gl.getContext(), d = x.getExtension('WEBGL_debug_renderer_info'), gpu = d ? x.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown', box = document.createElement('pre'); box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#9fe;font:11px/1.5 monospace;pointer-events:none;white-space:pre-wrap;max-width:52ch'; document.body.append(box); setInterval(() => { box.textContent = `GPU    ${gpu}\nscale  ${quality.scale.toFixed(2)} of max ${quality.max.toFixed(2)}\nlite   ${quality.lite} (0 = all effects)\nGPU ms ${quality.ms.toFixed(1)} per frame, aiming under ${quality.budget} (${quality.cost?.toFixed(0)} at the start)\nview   ${innerWidth}x${innerHeight} @${devicePixelRatio}x`; }, 500); }
+  if (/[?&]stats\b/.test(location.search)) { const box = document.createElement('pre'); box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:8px 10px;background:rgba(0,0,0,.78);color:#9fe;font:11px/1.5 monospace;pointer-events:none;white-space:pre-wrap;max-width:52ch'; document.body.append(box); setInterval(() => { box.textContent = `GPU    ${chip}${bare ? ' (NO GRAPHICS CHIP IN USE)' : ''}\nscale  ${quality.scale.toFixed(2)} (crisp ${quality.crisp.toFixed(2)}, max ${quality.max.toFixed(2)})\nlite   ${quality.lite} (0 = all effects)\nGPU ms ${quality.ms.toFixed(1)} per frame, aiming under ${quality.budget.toFixed(1)} (${quality.cost?.toFixed(0)} at the start)\nscreen ${(1 / quality.period).toFixed(0)} Hz, drawing ${(1 / quality.period / quality.hold).toFixed(0)}\nview   ${innerWidth}x${innerHeight} @${devicePixelRatio}x`; }, 500); }
   const A = new Slot(q.samples), B = new Slot(q.samples), D = rt(1, 1);
 
+  let finer = 1; // the canvas's own pixels per CSS pixel
   function resize(full = true) {
-    const W = view.w, H = view.h, s = quality.scale; gl.setPixelRatio(1); const out = Math.max(s, touch ? Math.min(dpr, 2) : Math.min(dpr, 1.5)); gl.setSize(Math.round(W * out), Math.round(H * out), false); comp.scale(clamp((out / s - 1) * 1.4)); // the last pass always fills the screen's own pixels, however small the scenes are drawn
+    const W = view.w, H = view.h, s = quality.scale; gl.setPixelRatio(1); const out = finer = bare ? Math.max(s, Math.min(1, fill(5e5))) : Math.max(s, touch ? Math.min(dpr, 2) : Math.min(dpr, 1.5)); gl.setSize(Math.round(W * out), Math.round(H * out), false); comp.scale(clamp((out / s - 1) * 1.4)); // the last pass always fills the screen's own pixels, however small the scenes are drawn
     ctx.w = Math.round(W * s); ctx.h = Math.round(H * s); ctx.aspect = W / H; ctx.H = H * Math.max(1.5, dpr); ctx.css = H;
     for (const o of [stage, comp, A, B, D]) o.setSize(ctx.w, ctx.h);
     if (full) layouts.forEach((o) => o.layout?.(ctx));
   }
+  const setLite = () => { const l = calm ? Math.max(1, quality.lite) : quality.lite; if (l === ctx.lite && stage.lite === l) return; ctx.lite = l; stage.setLite(l, A, B); comp.setLite(l); fluid.steps = l > 1 ? 8 : 14; body.classList.toggle('lite', l > 0); };
   const layouts = []; resize(); gsap.ticker.lagSmoothing(0); // transitions follow the clock even if the tab is throttled
 
   /* ---------- loading ---------- */
   let last = performance.now(), loading = true, frame = null, moved = false;
   const setPointer = (e) => { ctx.pointer.set(e.clientX / view.w, 1 - e.clientY / view.h); ctx.ndc.set(ctx.pointer.x * 2 - 1, ctx.pointer.y * 2 - 1); };
-  const tick = (now) => {
+  let beat = last; const tick = (now) => {
+    const go = quality.beat((now - beat) / 1000); beat = now; if (!go && !loading) { requestAnimationFrame(tick); return; }
     const raw = Math.max(0, (now - last) / 1000); last = Math.max(last, now); /* the first frame can be stamped before `last` was taken: time must never run backwards */ ctx.dt = Math.min(raw, 1 / 20); ctx.time += ctx.dt * (calm ? 0.35 : 1);
     if (loading) { loader.update(ctx); comp.grade.uniforms.uFade.value = 1; comp.render(gl, ctx.time, ctx.aspect, loader.pass); } else frame(raw);
     requestAnimationFrame(tick);
   }; requestAnimationFrame(tick);
 
   if (history.scrollRestoration) history.scrollRestoration = 'manual'; const slugAt = () => content.projects.findIndex((p) => location.hash === `#/work/${p.slug}`), deep = slugAt(); scrollTo(0, 0);
-  const reel = new Clip(content.reel, content.reelStill), sharp = !touch && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2200, clips = content.projects.map((p) => new Clip(sharp && p.hd ? p.hd : p.video, p.poster)), half = small ? '_half' : '', M = 'models/', As = { noise: noiseTexture(), floats: !!gl.getContext().getExtension('EXT_color_buffer_float') };
+  const reel = new Clip(content.reel, content.reelStill), sharp = !touch && Math.max(screen.width, screen.height) * (devicePixelRatio || 1) >= 2200, clips = content.projects.map((p) => new Clip(sharp && p.hd ? p.hd : p.video, p.poster)), half = () => (small || quality.lite > 1 ? '_half' : ''), M = 'models/', solid = async (name) => lighter(...(await Promise.all([model(`${M}${name}.glb`), `${M}${name}_lod.bin`]))), As = { noise: noiseTexture(), floats: !!gl.getContext().getExtension('EXT_color_buffer_float') };
   // What the first three places need. The deeper ones load while you look around; see `deeper`.
-  const jobs = { face: portraitData(['media/face_a.jpg', 'media/face_b.jpg']), studio: panorama(gl, `${M}env_studio.exr`), turtle: model(`${M}turtle.glb`), dolphin: model(`${M}dolphin.glb`) };
+  const jobs = { face: portraitData(['media/face_a.jpg', 'media/face_b.jpg']), studio: panorama(gl, `${M}env_studio.exr`), turtle: solid('turtle'), dolphin: solid('dolphin') };
   for (const w of ['400', '500', '600', '700']) jobs[`font${w}`] = document.fonts.load(`${w} 20px "Kode Mono"`); jobs.reel = reel.ready; clips.forEach((c, i) => { jobs[`still${i}`] = c.ready; });
   const names = Object.keys(jobs); let done = 0; loader.target = 0.05; await Promise.all(names.map(async (k) => { As[k] = await jobs[k]; loader.target = 0.05 + 0.7 * (++done / names.length); })); ctx.assets = As; ctx.visitors = new Visitors(As); ctx.pals = new Pals(As, small ? 3 : 5);
 
-  const breathe = () => new Promise((r) => setTimeout(r, 0)), scenes = {}, light = (name, keys) => lightmaps(gl, keys.map((k) => `${M}${name}_${k}${half}.webp`));
+  const breathe = () => new Promise((r) => setTimeout(r, 0)), scenes = {}, light = (name, keys) => lightmaps(gl, keys.map((k) => `${M}${name}_${k}${half()}.webp`));
   const make = { hero: () => new Hero(As, q), intro: () => new Intro(As, content.intro, q), work: () => new Work(As, content.projects, clips, q), studio: () => new Chamber(As, q), skills: () => new Skills(As, content.skills.groups, q), build: () => new Showcase(As, content.build, q), story: () => new Timeline(As, content.story.items, q), play: () => new Monument(As, q), end: () => new Ending(As, q) };
-  const needs = { studio: { chamber: () => model(`${M}chamber.glb`), chamberLight: () => light('chamber', ['sky', 'screen', 'lamps']) }, build: { colour: () => panorama(gl, `${M}env_colour.exr`) }, story: { tunnel: () => model(`${M}tunnel.glb`), tunnelLight: () => light('tunnel', ['behind', 'own', 'ahead']) }, play: { monument: () => model(`${M}monument.glb`), monumentLight: () => light('monument', ['sun', 'sky', 'back']) } };
+  const needs = { studio: { chamber: () => solid('chamber'), chamberLight: () => light('chamber', ['sky', 'screen', 'lamps']) }, build: { colour: () => panorama(gl, `${M}env_colour.exr`), keyboard: async () => { const k = new Keyboard(As, true); for (const _ of k.build(As)) await pause(); return k; } }, story: { tunnel: () => solid('tunnel'), tunnelLight: () => light('tunnel', ['behind', 'own', 'ahead']) }, play: { monument: () => solid('monument'), monumentLight: () => light('monument', ['sun', 'sky', 'back']) } };
   for (const id of ids.slice(0, 3)) { scenes[id] = make[id](); layouts.push(scenes[id]); loader.target += 0.05; await breathe(); }
   const { work } = scenes, detail = new Detail(q, gl); layouts.push(detail);
   const reelSoft = new SoftClip(224), detailSoft = new SoftClip(128); ctx.reelSoft = reelSoft.texture; ctx.detailSoft = detailSoft.texture; resize();
-  let fitting = 0; const fit = () => { fitting = 0; const at = state.s; if (!measure()) return; resize(); scrollTo(0, at * view.unit); }; // turning a phone keeps your place
+  let fitting = 0; const fit = () => { fitting = 0; const at = state.s; if (!measure()) return; resize(); jump(at * view.unit); }; // turning a phone keeps your place
   addEventListener('resize', () => { fitting ||= requestAnimationFrame(fit); });
 
   // One pixel holding the current video's average colour, read back without stalling. It lights the hall, glass and menu.
   const avgRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), avgPx = new Uint8Array(4), avgPass = new Pass(`uniform sampler2D t;void main(){gl_FragColor=vec4(pow(textureLod(t,vec2(.5),12.).rgb,vec3(.4545)),1.);}`, { t: { value: null } }); let avgBusy = false;
 
   /* ---------- moving around ---------- */
-  const state = { s: 0, lens: 0, show: 0, project: -1, busy: false }, proxy = { y: 0 }; let vel = 0, held = false, frames = 0, here = 'hero', limit = T.studio - 0.001, waiting = false, building = false; // limit: how deep you can go so far
-  const pos = () => scrollY / view.unit;
+  const state = { s: 0, lens: 0, show: 0, project: -1, busy: false }, proxy = { y: 0 }; let vel = 0, held = false, frames = 0, here = 'hero', limit = T.studio - 0.001, waiting = false, building = false, lastPair = ''; // limit: how deep you can go so far
+  let top = 0; const jump = (y) => { scrollTo(0, y); top = scrollY; }, pos = () => top / view.unit; addEventListener('scroll', () => { top = scrollY; }, { passive: true }); // asking for scrollY makes the browser lay the page out again, so ask only when it changed
   function glide(to, then, hold = false) { // a held glide (opening a project) ignores the wheel, so it always finishes
     proxy.y = scrollY; const y = to * view.unit, dist = Math.abs(y - scrollY) / view.unit; gsap.killTweensOf(proxy); held = hold;
-    if (calm || dist < 0.02) { held = false; scrollTo(0, y); then?.(); return; }
-    gsap.to(proxy, { y, duration: clamp(0.5 + dist * 0.2, 0.6, 2.6), ease: 'power2.inOut', onUpdate: () => scrollTo(0, proxy.y), onComplete: () => { held = false; then?.(); } });
+    if (calm || dist < 0.02) { held = false; jump(y); then?.(); return; }
+    gsap.to(proxy, { y, duration: clamp(0.5 + dist * 0.2, 0.6, 2.6), ease: 'power2.inOut', onUpdate: () => jump(proxy.y), onComplete: () => { held = false; then?.(); } });
   }
   for (const e of ['wheel', 'touchstart']) addEventListener(e, () => { if (!held) gsap.killTweensOf(proxy); }, { passive: true });
   const goTo = (id) => { const go = () => glide(stops[id] ?? 0); if (state.project >= 0) close(go); else go(); };
@@ -138,7 +145,7 @@ async function start() {
       gsap.timeline({ onComplete: () => { state.busy = false; } }).to(work, { zoom: 1, duration: 0.85 * d, ease: 'power2.in' }, 0).to(state, { lens: 1, duration: 1.05 * d, ease: 'power1.inOut' }, 0.16 * d).to(state, { show: 1, duration: 0.6 * d, ease: 'power1.out' }, 0.3 * d);
     }, true);
   }
-  function next() { if (state.busy || state.project < 0) return; const i = (state.project + 1) % n; history.replaceState({ open: true }, '', `#/work/${content.projects[i].slug}`); enter(i); scrollTo(0, card(i) * view.unit); state.s = pos(); }
+  function next() { if (state.busy || state.project < 0) return; const i = (state.project + 1) % n; history.replaceState({ open: true }, '', `#/work/${content.projects[i].slug}`); enter(i); jump(card(i) * view.unit); state.s = pos(); }
   function close(then) {
     if (state.busy || state.project < 0) return; state.busy = true; sound.whoosh(false); body.classList.remove('open'); panel.show('work'); accent(null); document.title = content.title; const d = calm ? 0.01 : 1;
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -182,7 +189,7 @@ async function start() {
     const ws = clamp((s - card(0)) / 1.2, -0.3, n - 1 + 0.2), wi = Math.round(ws), wf = ws - wi; return { cards: wi + (Math.sign(wf) * Math.pow(Math.abs(wf) * 2, ctx.aspect < 0.95 ? 3.2 : 2.2)) / 2, enter: smooth(0, 1, w), canHover };
   };
   frame = (raw) => {
-    frames++; ctx.lite = calm ? Math.max(1, quality.lite) : quality.lite; stage.setLite(ctx.lite, A, B); ctx.pointerMoved = moved; ctx.idle = moved ? 0 : ctx.idle + ctx.dt; moved = false; ctx.pointerSeen = mouse || (finger && ctx.idle < 2.5); ctx.frame = frames; ctx.vel = vel; quality.begin();
+    frames++; setLite(); ctx.pointerMoved = moved; ctx.idle = moved ? 0 : ctx.idle + ctx.dt; moved = false; ctx.pointerSeen = mouse || (finger && ctx.idle < 2.5); ctx.frame = frames; ctx.vel = vel; quality.begin();
     ctx.soft.x = damp(ctx.soft.x, calm ? 0 : ctx.ndc.x, 3, ctx.dt); ctx.soft.y = damp(ctx.soft.y, calm ? 0 : ctx.ndc.y, 3, ctx.dt);
     const prev = state.s; state.s = clamp(damp(state.s, pos(), calm ? 40 : 6.5, ctx.dt), 0, limit); ctx.drift = (state.s - prev) / Math.max(ctx.dt, 1e-3); const s = state.s; vel = damp(vel, Math.abs(s - prev) / Math.max(ctx.dt, 1e-3), 6, ctx.dt);
     fluid.update(gl, ctx.dt, ctx.pointer, ctx.aspect, calm ? 0 : 1); ctx.fluid = fluid.texture;
@@ -190,12 +197,17 @@ async function start() {
     let i = ids.length - 1; while (i > 0 && s < T[ids[i]]) i--; const id = ids[i], w = i ? clamp(s - T[id]) : 1, prevId = w < 1 ? ids[i - 1] : null; here = w > 0.55 || !prevId ? id : prevId;
     const on = (k) => k === id || k === prevId, inDetail = state.lens > 0, worldOn = state.lens < 1, useReel = on('hero') || on('end'); ctx.here = here; quality.at(id);
     reel.want(useReel); work.active = on('work') && state.project < 0; if (!on('work') && state.project < 0) clips.forEach((c) => c.want(false));
-    if (useReel) reelSoft.update(gl, reel); const src = state.project >= 0 ? clips[state.project] : on('work') ? clips[work.near] : null; if (src && frames % 2 === 0) detailSoft.update(gl, src, 1.2);
+    const often = ctx.lite > 1 ? 3 : 1; if (useReel && frames % often === 0) reelSoft.update(gl, reel); const src = state.project >= 0 ? clips[state.project] : on('work') ? clips[work.near] : null; if (src && frames % (often + 1) === 0) detailSoft.update(gl, src, 1.2);
 
-    if (worldOn) { if (prevId) { scenes[prevId].update(ctx, args(prevId, s, 1)); scenes[prevId].render(ctx, stage, A); } scenes[id].update(ctx, args(id, s, w)); scenes[id].render(ctx, stage, prevId ? B : A); }
+    stage.later = !prevId && !inDetail && finer > quality.scale * 1.03 ? finer / quality.scale : 0; stage.words = null;
+    // While one place wipes into the next, a weaker machine draws them in turn, one per frame, so a transition costs no more than a scene.
+    if (worldOn) {
+      const pair = prevId ? `${prevId} ${id}` : '', turns = prevId && ctx.lite > 1 && pair === lastPair, dt = ctx.dt; lastPair = pair; if (turns) ctx.dt = Math.min(dt * 2, 1 / 20);
+      if (prevId && (!turns || frames % 2)) { scenes[prevId].update(ctx, args(prevId, s, 1)); scenes[prevId].render(ctx, stage, A); } if (!turns || frames % 2 === 0) { scenes[id].update(ctx, args(id, s, w)); scenes[id].render(ctx, stage, prevId ? B : A); } ctx.dt = dt;
+    }
     if (inDetail || state.project >= 0) { if (state.project >= 0) detail.u.tV.value = clips[state.project].texture; detail.update(ctx, state.show); detail.render(ctx, D); }
     const u = comp.mix.uniforms; u.tA.value = A.texture; u.tB.value = B.texture; u.tD.value = D.texture; u.uWipe.value = prevId ? w : 0; u.uLens.value = state.lens;
-    if (inDetail && worldOn) work.centre(state.project >= 0 ? state.project : work.near, u.uC.value); comp.render(gl, ctx.time, ctx.aspect, comp.mix, inDetail ? (worldOn ? null : D) : prevId ? null : A.rt); quality.end();
+    if (inDetail && worldOn) work.centre(state.project >= 0 ? state.project : work.near, u.uC.value); comp.render(gl, ctx.time, ctx.aspect, comp.mix, inDetail ? (worldOn ? null : D) : prevId ? null : A.rt); if (stage.later) stage.print(gl); quality.end();
 
     /* light from the current video */
     const soft = src ? detailSoft : useReel && here !== 'intro' ? reelSoft : null, k = !soft ? 0 : here === 'hero' ? lerp(0.12, 1, smooth(0.3, 0.66, s / LEN.hero)) : 1, room = here === 'studio' ? scenes.studio.beads.glow : null;
@@ -213,18 +225,26 @@ async function start() {
     }
     const lv = sound.update(ctx.dt, clamp(vel * 0.5)); let d = ''; for (let j = 0; j <= 24; j++) { const x = j / 24; d += `${j ? 'L' : 'M'}${(x * 60).toFixed(1)} ${(8 + Math.sin(x * 9 - ctx.time * 4) * Math.sin(x * Math.PI) * (0.4 + lv * 7) + Math.sin(x * 21 + ctx.time * 7) * Math.sin(x * Math.PI) * lv * 1.6).toFixed(2)}`; } wave.setAttribute('d', d);
     thumb.style.transform = `translateY(${(s / T.total) * (innerHeight - 46)}px)`; { const wait = pos() > limit + 0.02; if (wait !== waiting) { waiting = wait; hint.textContent = wait ? content.waitHint : touch ? content.scrollHintTouch : content.scrollHint; hint.classList.toggle('wait', wait); } } hint.style.opacity = String(waiting ? 0.9 : smooth(0.9, 1, ctx.intro) * smooth(0.5, 0.05, s) * 0.8);
-    if (quality.sample(raw, state.busy || frames < 60 || !!prevId || building)) resize(false);
+    if (quality.sample(raw, state.busy || frames < 60 || !!prevId || building || document.hidden, vel < 0.08, limit < T.total)) resize(false);
   };
 
   /* ---------- warm up, then begin ---------- */
   const parts = (o) => [o.back, o.glass, o.front, o.scene].filter((x) => x?.isScene), warm = (id) => { scenes[id].update(ctx, id === 'work' ? { cards: 0, enter: 1 } : { p: 0.5 }); scenes[id].render(ctx, stage, A); };
   /** Compiles a scene's shaders off to the side (the page keeps moving), then draws it once unseen, so arriving there never hitches. */
-  const prepare = async (id) => { const o = scenes[id]; gl.shadowMap.enabled = id === 'build'; const all = parts(o).map((x) => gl.compileAsync(x, o.cam)); gl.shadowMap.enabled = false; await Promise.all(all); warm(id); };
+  const prepare = async (id) => { const o = scenes[id], all = [], seen = new Set(); for (const x of parts(o)) { const list = []; x.traverse((m) => { if (m.material && !seen.has(m.material)) { seen.add(m.material); list.push(m); } }); for (const m of list) { gl.shadowMap.enabled = id === 'build'; all.push(gl.compileAsync(m, o.cam, x)); gl.shadowMap.enabled = false; if (!loading) await pause(); } } await Promise.all(all); if (loading) warm(id); else await thaw(id); };
+  /** The first time something is drawn, the graphics driver stops to get ready for it. So draw a new place a few things at a time, tiny and unseen, one lot per frame. */
+  const tiny = new Stage(q.samples), dot = new Slot(q.samples), thaw = async (id) => {
+    const o = scenes[id], c = { ...ctx, w: 64, h: 36 }, list = []; tiny.setSize(64, 36); dot.setSize(64, 36); tiny.setLite(ctx.lite, dot);
+    for (const x of parts(o)) { tiny.lift(x); x.traverse((m) => { if ((m.isMesh || m.isPoints || m.isLine) && m.material && m.layers.mask) list.push([m, m.layers.mask]); }); } o.update(c, { p: 0.5 });
+    for (let i = 0; i < list.length; i += 3) { list.forEach(([m, mask], j) => { m.layers.mask = j >= i && j < i + 3 ? mask : 0; }); try { o.render(c, tiny, dot); } finally { list.forEach(([m, mask]) => { m.layers.mask = mask; }); } await pause(); }
+  };
+
   fluid.update(gl, 0.016, ctx.pointer, ctx.aspect); ctx.fluid = fluid.texture; reelSoft.update(gl, reel); detailSoft.update(gl, clips[0]); ctx.intro = 1;
   for (const id of ids.slice(0, 3)) { await prepare(id); loader.target = Math.min(0.97, loader.target + 0.02); await breathe(); }
   { // how long does one real frame take on this machine? Start at the sharpness it can hold, instead of finding out while you watch.
     const px = new Uint8Array(4), g = gl.getContext(), shot = (id, a) => { const t = performance.now(); scenes[id].update(ctx, a); scenes[id].render(ctx, stage, A); comp.grade.uniforms.uFade.value = 0; comp.render(gl, ctx.time, ctx.aspect, comp.mix, A.rt); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
-    const cost = (id, a) => { shot(id, a); shot(id, a); return Math.min(shot(id, a), shot(id, a), shot(id, a)); }; await breathe(); quality.calibrate(Math.max(cost('hero', { p: 0.68 }), cost('work', { cards: 1, enter: 1 }) * 0.9)); ctx.lite = calm ? Math.max(1, quality.lite) : quality.lite; stage.setLite(ctx.lite, A, B); resize(false);
+    const cost = (id, a) => { shot(id, a); const first = shot(id, a); if (first > 60) return first; let best = first; for (let i = quality.lite > 2 ? 7 : 2; i--;) best = Math.min(best, shot(id, a)); return best; }; /* a chip that was resting needs a moment to wake up */ await breathe();
+    quality.calibrate((lite, scale) => { quality.lite = lite; quality.scale = scale; setLite(); resize(false); comp.mix.uniforms.uWipe.value = 0.5; comp.grade.uniforms.uFade.value = 0; comp.render(gl, ctx.time, ctx.aspect); /* the transition, so the first one doesn't have to wait for its shader */ return Math.max(cost('hero', { p: 0.68 }), cost('work', { cards: 1, enter: 1 }) * 0.95); }); setLite(); resize(false);
   }
   detail.open(content.projects[0], clips[0]); detail.kick = 0; detail.update(ctx, 1); detail.render(ctx, D); ctx.intro = 0; loader.target = 1;
   await new Promise((r) => { const t = setInterval(() => { if (loader.value >= 1) { clearInterval(t); r(); } }, 30); });
@@ -232,14 +252,15 @@ async function start() {
     .fromTo(comp.grade.uniforms.uFade, { value: 0 }, { value: 1, duration: 0.6 }).to(ctx, { intro: 1, duration: calm ? 0.01 : 2.2, ease: 'power2.out' }, '<');
   // The deeper places: fetched, built and compiled one by one while you look around, at moments when nothing is moving.
   (async () => {
-    const rest = ids.slice(3), fetchAll = (id) => Promise.all(Object.entries(needs[id] ?? {}).map(async ([k, f]) => { As[k] ??= await f(); })); let ahead = fetchAll(rest[0]);
+    const rest = ids.slice(3), fetchAll = (id) => Promise.all(Object.entries(needs[id] ?? {}).map(async ([k, f]) => { As[k] ??= await f(); })); // The opening gets the machine to itself. Meanwhile the next place's files travel, but nothing is unpacked yet.
+    for (const f of ['chamber.glb', 'chamber_lod.bin', ...['sky', 'screen', 'lamps'].map((k) => `chamber_${k}${half()}.webp`)]) fetch(M + f, { priority: 'low' }).catch(() => {}); await new Promise((r) => setTimeout(r, 2600)); let ahead = fetchAll(rest[0]);
     const quiet = async (id) => { const t = performance.now(); while (performance.now() - t < 2500 && state.s < T[id] - 3 && (vel > 0.03 || ctx.idle < 0.3 || state.busy || loading)) await new Promise((r) => setTimeout(r, 80)); };
     for (const [i, id] of rest.entries()) {
-      await ahead; ahead = rest[i + 1] ? fetchAll(rest[i + 1]) : null; await quiet(id); building = true; scenes[id] = make[id](); layouts.push(scenes[id]); await breathe(); scenes[id].layout?.(ctx); await prepare(id); building = false; limit = rest[i + 1] ? T[rest[i + 1]] - 0.001 : T.total;
+      await ahead; ahead = rest[i + 1] ? fetchAll(rest[i + 1]) : null; await quiet(id); building = true; scenes[id] = make[id](); layouts.push(scenes[id]); await breathe(); scenes[id].layout?.(ctx); scenes[id].ease?.(ctx.lite); await prepare(id); building = false; limit = rest[i + 1] ? T[rest[i + 1]] - 0.001 : T.total;
     }
     body.classList.add('ready');
   })().catch((e) => { building = false; console.error('A deeper section could not load:', e); }); // the page stays usable down to the last place that did load
-  { let at = 0; try { at = +sessionStorage.getItem('at') || 0; sessionStorage.removeItem('at'); } catch { /* private mode */ } if (at > 0.05 && deep < 0) tl.add(() => { scrollTo(0, at * view.unit); }, '-=2.1'); } // back where you were, after a phone took the graphics away
-  if (deep >= 0) tl.add(() => { scrollTo(0, card(deep) * view.unit); state.s = pos(); open(deep, false); }, '-=1.6');
-  if (import.meta.env.DEV) window.__site = { view, resize, ctx, THREE, state, T, LEN, stops, sound, card, open, close, scenes, detail, comp, quality, get scale() { return quality.scale; } };
+  { let at = 0; try { at = +sessionStorage.getItem('at') || 0; sessionStorage.removeItem('at'); } catch { /* private mode */ } if (at > 0.05 && deep < 0) tl.add(() => { jump(at * view.unit); }, '-=2.1'); } // back where you were, after a phone took the graphics away
+  if (deep >= 0) tl.add(() => { jump(card(deep) * view.unit); state.s = pos(); open(deep, false); }, '-=1.6');
+  if (import.meta.env.DEV) window.__site = { get frame() { return frame; }, set frame(f) { frame = f; }, clips, reel, view, resize, stage, A, B, ctx, THREE, state, T, LEN, stops, sound, card, open, close, scenes, detail, comp, quality, get scale() { return quality.scale; } };
 }

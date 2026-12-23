@@ -38,7 +38,8 @@ function keycap(w, row) {
 }
 
 const paint = (g, hex, metal = 0) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-const rbox = (w, h, d, r, x = 0, y = 0, z = 0) => new RoundedBoxGeometry(w, h, d, 2, r).translate(x, y, z);
+const boxes = new Map(); // the board has 150 parts in only a few sizes: shape each size once, then copy
+const rbox = (w, h, d, r, x = 0, y = 0, z = 0) => { const k = `${w} ${h} ${d} ${r}`; if (!boxes.has(k)) boxes.set(k, new RoundedBoxGeometry(w, h, d, 2, r)); return boxes.get(k).clone().translate(x, y, z); };
 
 function switchGeometry() {
   const frustum = new THREE.CylinderGeometry(0.4, 0.5, 0.3, 4, 1).rotateY(Math.PI / 4).translate(0, 0.44, 0).toNonIndexed(); frustum.computeVertexNormals();
@@ -69,7 +70,9 @@ function boardTexture(keys) {
 
 /** A 65% mechanical keyboard, built part by part so it can come apart. One unit = one key. */
 export class Keyboard {
-  constructor(A) {
+  /** steps: leave the building to the caller, a piece at a time (`for (const _ of keyboard.build(A)) await ...`), so the page never stops for it. */
+  constructor(A, steps = false) { if (!steps) for (const _ of this.build(A)); } // eslint-disable-line no-empty
+  * build(A) {
     this.group = new THREE.Group(); this.keys = []; this.finish = 0; this.shift = 0; const C = (h) => new THREE.Color(h);
     this.colours = FINISHES.map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'name').map(([k, v]) => [k, C(v)])));
     ROWS.forEach((row, r) => { let x = -8; row.forEach(([t, w, kind, code]) => { this.keys.push({ t, w, kind, code, row: r, x: x + w / 2, z: r - 2, down: 0, press: 0, hold: 0, colour: new THREE.Color() }); x += w; }); });
@@ -80,6 +83,7 @@ export class Keyboard {
     this.legend = new THREE.CanvasTexture(at); this.legend.anisotropy = 8; this.legend.flipY = false;
     this.uLegend = { value: new THREE.Color() }; this.uLegendA = { value: new THREE.Color() }; this.uLegendB = { value: new THREE.Color() }; this.uLegendAB = { value: new THREE.Color() }; this.uHot = { value: new THREE.Color(1.7, 1.15, 0.7) };
 
+    yield;
     this.capMat = std({ color: 0xffffff, roughness: 0.52, metalness: 0, envMapIntensity: 0.85, sheen: 0.15, sheenRoughness: 0.6 });
     this.capMat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { tLegend: { value: this.legend }, tGrain: { value: A.noise }, uLegend: this.uLegend, uLegendA: this.uLegendA, uLegendB: this.uLegendB, uLegendAB: this.uLegendAB, uHot: this.uHot });
@@ -93,25 +97,34 @@ export class Keyboard {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(texture2D(tGrain,vLp.xz*4.3+vLp.y*2.).xyz-.5)*.075);');
     };
     this.caps = new THREE.Group(); const sets = new Map(); keys.forEach((k, i) => { const id = `${k.w}|${k.row}`; (sets.get(id) ?? sets.set(id, []).get(id)).push(i); });
+    // All the moving parts of all the keys live in one buffer that goes to the graphics chip once a frame: place (16 numbers), colour (3), glow, and how far its finish has turned.
+    const W = 21, all = (this.moving = new THREE.InstancedInterleavedBuffer(new Float32Array(n * W), W, 1)); all.setUsage(THREE.DynamicDrawUsage); let from = 0;
     for (const [id, list] of sets) {
-      const [w, row] = id.split('|').map(Number), geo = keycap(w, row).clone(); geo.setAttribute('aKey', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((i) => [i, keys[i].kind === 'a' ? 1 : 0])), 2)); geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1)); geo.setAttribute('aW', new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1));
-      const m = new THREE.InstancedMesh(geo, this.capMat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.list = list; list.forEach((i, j) => { keys[i].mesh = m; keys[i].slot = j; m.setColorAt(j, keys[i].colour); }); this.caps.add(m);
+      yield;
+      const [w, row] = id.split('|').map(Number), geo = keycap(w, row).clone(); geo.setAttribute('aKey', new THREE.InstancedBufferAttribute(Float32Array.from(list.flatMap((i) => [i, keys[i].kind === 'a' ? 1 : 0])), 2)); const base = from * W, part = (size, at) => new THREE.InterleavedBufferAttribute(all, size, base + at); from += list.length; geo.setAttribute('aGlow', part(1, 19)); geo.setAttribute('aW', part(1, 20));
+      const m = new THREE.InstancedMesh(geo, this.capMat, list.length); m.instanceMatrix = part(16, 0); m.instanceColor = part(3, 16); m.getMatrixAt = (j, out) => out.fromArray(all.array, base + j * W); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.list = list; list.forEach((i, j) => { keys[i].at = base + j * W; keys[i].colour.toArray(all.array, base + j * W + 16); }); this.caps.add(m);
     }
+    yield;
     const o = (this.o = new THREE.Object3D()), swMat = std({ vertexColors: true, roughness: 0.34, envMapIntensity: 0.9, clearcoat: 0.25 }); this.stemMat = std({ roughness: 0.38, envMapIntensity: 0.9 });
     const place = (m) => { keys.forEach((k, i) => { o.position.set(k.x, 0, k.z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
     this.switches = new THREE.Group(); this.switches.add(place(new THREE.InstancedMesh(switchGeometry(), swMat, n)), place(new THREE.InstancedMesh(stemGeometry(), this.stemMat, n)));
 
+    yield;
     const ps = rr(16.08, 5.08, 0.16); keys.forEach((k) => { const h = new THREE.Path(), s = 0.375; h.moveTo(k.x - s, -k.z - s); h.lineTo(k.x - s, -k.z + s); h.lineTo(k.x + s, -k.z + s); h.lineTo(k.x + s, -k.z - s); ps.holes.push(h); });
     this.plateMat = std({ metalness: 1, roughness: 0.3, anisotropy: 0.55, envMapIntensity: 0.6, roughnessMap: null });
     this.plate = new THREE.Mesh(slab(ps, 0.06, 0.012, 1), this.plateMat);
 
+    yield;
     const [bm, bo] = boardTexture(keys); this.board = new THREE.Group(); const pcb = new THREE.Mesh(new THREE.BoxGeometry(16.06, 0.085, 5.06), [0, 1, 2, 3, 4, 5].map((i) => (i === 2 ? std({ map: bm, roughnessMap: bo, metalnessMap: bo, roughness: 1, metalness: 1, clearcoat: 0.5, clearcoatRoughness: 0.28 }) : std({ color: '#0c1a15', roughness: 0.6 }))));
+    yield;
     const chip = [paint(rbox(0.62, 0.07, 0.62, 0.012, 6.52, 0.075, -0.02), '#0b0c0d')]; for (let s = 0; s < 4; s++) for (let i = 0; i < 12; i++) { const q = new THREE.BoxGeometry(0.018, 0.02, 0.07).translate(-0.27 + i * 0.049, 0.05, 0.34).rotateY((s * Math.PI) / 2).translate(6.52, 0, -0.02); chip.push(paint(q, '#b9bcbf')); }
-    for (let i = 0; i < 150; i++) { const r = (j) => { const s = Math.sin(i * 12.9 + j * 78.2) * 43758.5; return s - Math.floor(s); }, k = keys[Math.floor(r(1) * n)], c = r(2) > 0.5; chip.push(paint(rbox(c ? 0.09 : 0.05, 0.04, c ? 0.05 : 0.09, 0.006, k.x + (r(3) < 0.5 ? -0.47 : 0.47), 0.06, k.z + (r(4) - 0.5) * 0.7), r(5) > 0.6 ? '#8a6a45' : r(5) > 0.3 ? '#17181a' : '#c4c6c4')); }
+    for (let i = 0; i < 150; i++) { if (i % 30 === 29) yield; const r = (j) => { const s = Math.sin(i * 12.9 + j * 78.2) * 43758.5; return s - Math.floor(s); }, k = keys[Math.floor(r(1) * n)], c = r(2) > 0.5; chip.push(paint(rbox(c ? 0.09 : 0.05, 0.04, c ? 0.05 : 0.09, 0.006, k.x + (r(3) < 0.5 ? -0.47 : 0.47), 0.06, k.z + (r(4) - 0.5) * 0.7), r(5) > 0.6 ? '#8a6a45' : r(5) > 0.3 ? '#17181a' : '#c4c6c4')); }
     chip.push(paint(rbox(0.5, 0.17, 0.42, 0.06, 5.2, 0.13, -2.42), '#9ea2a6')); const parts = new THREE.Mesh(mergeGeometries(chip), std({ vertexColors: true, roughness: 0.36, metalness: 0.25 })); this.board.add(pcb, parts);
 
+    yield;
     this.foam = new THREE.Mesh(slab(rr(16, 5, 0.18), 0.16, 0.02, 2), std({ color: '#141516', roughness: 1, envMapIntensity: 0.35 }));
     const cs = rr(17.0, 6.0, 0.5); cs.holes.push(rr(16.22, 5.22, 0.2, THREE.Path)); this.bodyMat = std({ metalness: 0.92, roughness: 0.36, envMapIntensity: 1.1, clearcoat: 0.15, clearcoatRoughness: 0.5 });
+    yield;
     this.body = new THREE.Group(); const wall = new THREE.Mesh(slab(cs, 1.02, 0.06, 5), this.bodyMat), floor = new THREE.Mesh(slab(rr(17.0, 6.0, 0.5), 0.12, 0.06, 5).translate(0, -0.62, 0), this.bodyMat); this.body.add(wall, floor);
     for (const p of [this.plate, pcb, parts, this.foam, wall, floor]) p.castShadow = p.receiveShadow = true;
     this.group.add(this.caps, this.switches, this.plate, this.board, this.foam, this.body);
@@ -128,12 +141,12 @@ export class Keyboard {
   update(ctx, e) {
     const t = ctx.time, to = this.colours[this.finish], fr = this.colours[this.from ?? this.finish]; if (this.shift > 0) { this.shift += ctx.dt / 1.5; if (this.shift >= 1) { this.shift = 0; this.from = this.finish; } } const sh = this.shift || 1;
     this.layers.forEach(([m, y, d], i) => { const k = smooth(i * 0.06, 0.7 + i * 0.06, e); m.position.y = y + d * k + Math.sin(t * 0.8 + i) * 0.03 * k; m.rotation.y = 0; });
-    for (const k of this.keys) {
+    const D = this.moving.array; for (const k of this.keys) {
       k.hold = Math.max(0, k.hold - ctx.dt); k.press = damp(k.press, k.hold > 0 ? 1 : 0, k.hold > 0 ? 34 : 18, ctx.dt);
-      const w = this.change ? this.change(k) : smooth(0, 0.28, sh * 1.35 - (k.x + 8) / 16 + 0.02 * k.row), flip = Math.sin(w * Math.PI) * (this.change ? 0.6 : 1), part = smooth(0.1, 0.9, e); k.mesh.geometry.attributes.aGlow.array[k.slot] = this.change ? k.glow ?? 0 : 0; k.mesh.geometry.attributes.aW.array[k.slot] = this.change ? w : 0; this.tmp.copy(fr[k.kind]).lerp(to[k.kind], w); k.mesh.setColorAt(k.slot, this.tmp);
-      const o = this.o; o.position.set(k.x, -0.17 * k.press + flip * 0.5 + part * (0.12 * Math.sin(k.x * 1.3 + t * 0.7) + 0.10 * Math.cos(k.z * 1.7 + t * 0.6)), k.z); o.rotation.set(flip * 0.25 + part * 0.035 * Math.sin(k.x + t * 0.6), 0, part * 0.035 * Math.cos(k.z * 2 + t * 0.5)); o.scale.setScalar(1); o.updateMatrix(); k.mesh.setMatrixAt(k.slot, o.matrix);
+      const w = this.change ? this.change(k) : smooth(0, 0.28, sh * 1.35 - (k.x + 8) / 16 + 0.02 * k.row), flip = Math.sin(w * Math.PI) * (this.change ? 0.6 : 1), part = smooth(0.1, 0.9, e); D[k.at + 19] = this.change ? k.glow ?? 0 : 0; D[k.at + 20] = this.change ? w : 0; this.tmp.copy(fr[k.kind]).lerp(to[k.kind], w).toArray(D, k.at + 16);
+      const o = this.o; o.position.set(k.x, -0.17 * k.press + flip * 0.5 + part * (0.12 * Math.sin(k.x * 1.3 + t * 0.7) + 0.10 * Math.cos(k.z * 1.7 + t * 0.6)), k.z); o.rotation.set(flip * 0.25 + part * 0.035 * Math.sin(k.x + t * 0.6), 0, part * 0.035 * Math.cos(k.z * 2 + t * 0.5)); o.scale.setScalar(1); o.updateMatrix(); o.matrix.toArray(D, k.at);
     }
-    this.caps.children.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.geometry.attributes.aGlow.needsUpdate = true; m.geometry.attributes.aW.needsUpdate = true; });
+    this.moving.needsUpdate = true;
     const all = this.change ? this.changed ?? 0 : smooth(0.2, 0.8, sh), mix = (c, k) => c.copy(fr[k]).lerp(to[k], all); if (this.change) { this.uLegend.value.copy(fr.legend); this.uLegendA.value.copy(fr.legendDark); this.uLegendB.value.copy(to.legend); this.uLegendAB.value.copy(to.legendDark); } else { mix(this.uLegend.value, 'legend'); mix(this.uLegendA.value, 'legendDark'); this.uLegendB.value.copy(this.uLegend.value); this.uLegendAB.value.copy(this.uLegendA.value); } mix(this.bodyMat.color, 'body'); mix(this.plateMat.color, 'plate'); mix(this.stemMat.color, 'stem');
   }
 }

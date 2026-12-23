@@ -24,7 +24,7 @@ export class Fluid {
       gl_FragColor=vec4(texture2D(tV,vUv).xy-.5*vec2(r-l,t-b),0,1);}`, U({ tP: null }));
     for (const p of [this.splat, this.advect, this.divergence, this.pressure, this.gradient]) p.uniforms.uPx.value.set(1 / size, 1 / size);
     this.last = new THREE.Vector2(0.5, 0.5);
-    this.energy = 0;
+    this.energy = 0; this.steps = 14;
   }
   get texture() { return this.vel.read.texture; }
   update(gl, dt, pointer, aspect, strength = 1) {
@@ -43,7 +43,7 @@ export class Fluid {
     if (this.energy < 0.002) return;
     this.divergence.uniforms.tV.value = this.vel.read.texture; this.divergence.render(gl, this.div);
     this.pressure.uniforms.tV.value = this.div.texture;
-    for (let i = 0; i < 14; i++) { this.pressure.uniforms.tP.value = this.prs.read.texture; this.pressure.render(gl, this.prs.write); this.prs.swap(); }
+    for (let i = 0; i < this.steps; i++) { this.pressure.uniforms.tP.value = this.prs.read.texture; this.pressure.render(gl, this.prs.write); this.prs.swap(); }
     this.gradient.uniforms.tV.value = this.vel.read.texture; this.gradient.uniforms.tP.value = this.prs.read.texture;
     this.gradient.render(gl, this.vel.write); this.vel.swap();
     this.advect.uniforms.tV.value = this.vel.read.texture; this.advect.uniforms.uDt.value = dt; this.advect.uniforms.uK.value = Math.exp(-dt * 2.2);

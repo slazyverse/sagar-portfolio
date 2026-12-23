@@ -39,7 +39,7 @@ export class Abyss {
     this.group = new THREE.Group(); const R = rng(9);
     const u = (this.u = {
       uTime: { value: 0 }, uZ0: { value: 0 }, uLen: { value: LEN }, uSpeed: { value: 0 }, uAsp: { value: 1 }, uH: { value: 1000 }, uFocus: { value: 8.6 }, tFluid: { value: null }, tNoise: { value: A.noise },
-      uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color()) }, uPoke: { value: new THREE.Vector4(0, 0, 0, -99) }, uNdc: { value: new THREE.Vector2(9, 9) }, uHand: { value: 0 }, uGain: { value: 1 },
+      uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color()) }, uPoke: { value: new THREE.Vector4(0, 0, 0, -99) }, uNdc: { value: new THREE.Vector2(9, 9) }, uHand: { value: 0 }, uGain: { value: 1 }, uBig: { value: 1 },
     });
 
     // plankton
@@ -48,16 +48,16 @@ export class Abyss {
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(P, 3)); pg.setAttribute('aR', new THREE.BufferAttribute(Q, 4)); pg.userData.n = plankton;
     this.plankton = new THREE.Points(pg, new THREE.ShaderMaterial({
       uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 aR;uniform float uH,uFocus;uniform sampler2D tFluid;varying vec3 vC;varying float vA,vB;${shared}
+      vertexShader: `attribute vec4 aR;uniform float uH,uFocus,uBig;uniform sampler2D tFluid;varying vec3 vC;varying float vA,vB;${shared}
         void main(){vec3 p=position;p.z=wz(p.z);float t=uTime;p+=vec3(sin(t*.11+aR.x*40.),sin(t*.07+aR.y*40.)*.6,cos(t*.09+aR.z*40.))*.35;
-          vec4 m=viewMatrix*vec4(p,1.);vec4 c=projectionMatrix*m;vec2 s=c.xy/c.w*.5+.5;vec2 fl=texture2D(tFluid,clamp(s,0.,1.)).xy;
-          float z=-m.z;m.xy+=fl*z*.03;                                                                                                   // the water you stir carries them
+          vec4 m=viewMatrix*vec4(p,1.);vec4 c=projectionMatrix*m;float z=-m.z;if(z<2.5||z>60.||max(abs(c.x),abs(c.y))>c.w*1.12){gl_Position=vec4(9.,9.,9.,1.);gl_PointSize=0.;return;}   // out of sight: nothing more to work out
+          vec2 s=c.xy/c.w*.5+.5;vec2 fl=texture2D(tFluid,clamp(s,0.,1.)).xy;m.xy+=fl*z*.03;                                                                                                   // the water you stir carries them
           float stir=min(length(fl)*1.1,2.6)*smoothstep(1.,.85,max(abs(s.x-.5),abs(s.y-.5))*2.);
           float wake=uSpeed*smoothstep(4.5,.8,length(p.xy-cameraPosition.xy))*smoothstep(-2.,1.5,cameraPosition.z-p.z)*smoothstep(7.,1.,cameraPosition.z-p.z);  // and so does the camera swimming through
           vec3 lc;vec3 lg=lampGlow(p,lc);float lamp=min(length(lg),3.);
           float base=.025+.5*pow(.5+.5*sin(t*(.6+aR.x*2.)+aR.y*60.),20.);float e=stir*stir*3.+stir*1.5+wake*1.5+poke(p)*1.5+lamp*.45;
           vC=mix(mix(vec3(.12,.55,1.),vec3(.25,1.,.68),aR.z),lc,clamp(lamp*.4,0.,.8));vA=(base+e)*seam(p.z)*smoothstep(2.5,5.,z)*smoothstep(60.,30.,z)*(.4+.6*aR.x);
-          float size=(.007+.018*aR.w)*(1.+min(e,2.)*.5),blur=abs(z-uFocus)/z*.018;vB=smoothstep(.002,.02,blur);vA*=pow(size/(size+blur),1.2);
+          float size=(.007+.018*aR.w)*(1.+min(e,2.)*.5)*uBig,blur=abs(z-uFocus)/z*.018;vB=smoothstep(.002,.02,blur);vA*=pow(size/(size+blur),1.2);
           gl_PointSize=uH*(size+blur)/z;gl_Position=projectionMatrix*m;}`,
       fragmentShader: `varying vec3 vC;varying float vA,vB;uniform float uGain;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;
         float g=mix(exp(-r*9.)+exp(-r*2.5)*.15,smoothstep(1.,.6,r)*.6,vB);gl_FragColor=vec4(vC*g*vA*uGain,1.);}`,
@@ -141,7 +141,7 @@ export class Abyss {
     const z = cam.position.z, v = speed ?? (this.lastZ === null ? 0 : Math.abs(z - this.lastZ) / Math.max(ctx.dt, 1e-3)); this.lastZ = z; this.speed += (Math.min(v * 0.22, 2.2) - this.speed) * Math.min(1, ctx.dt * 4); u.uSpeed.value = ctx.calm ? 0 : this.speed;
     u.uNdc.value.copy(ctx.ndc); u.uHand.value += ((ctx.overUI || ctx.idle > 2.5 || ctx.calm ? 0 : 1) - u.uHand.value) * Math.min(1, ctx.dt * 4);
     lamps.forEach((l, i) => { if (i < LAMPS) { u.uLamp.value[i].set(l.at.x, l.at.y, l.at.z, l.power); u.uLampC.value[i].copy(l.color); } }); for (let i = lamps.length; i < LAMPS; i++) u.uLamp.value[i].w = 0;
-    const g = this.plankton.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.55, 0.35][ctx.lite]));
+    const g = this.plankton.geometry; g.setDrawRange(0, Math.floor(g.userData.n * [1, 0.55, 0.32, 0.2][ctx.lite])); u.uBig.value = [1, 1.08, 1.2, 1.4][ctx.lite]; for (const d of this.dna) d.lighten(ctx.lite);
     this.far.forEach((d, i) => { d.u.uRot.value = ctx.time * (i ? -0.025 : 0.03); });
     for (const w of this.walls) { w.position.set(cam.position.x + w.userData.side * 9.5, 0.5, cam.position.z - 60); }
   }

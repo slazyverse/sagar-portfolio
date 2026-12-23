@@ -98,5 +98,5 @@ export class Skills {
     this.motes.mesh.position.y = y0; this.motes.update(ctx, -y0 * 0.8, 8);
     const u = this.ceil.material.uniforms; u.uTime.value = t; u.uCam.value.copy(c.position); u.uAmb.value.copy(ctx.amb); u.uGain.value = smooth(0.42, 0.05, p) * 1.5; this.ceil.visible = u.uGain.value > 0.001;
   }
-  render(ctx, stage, target) { stage.world(ctx.gl, this.scene, this.cam, target, { focus: 8, aperture: 0 }); }
+  render(ctx, stage, target) { stage.world(ctx.gl, this.scene, this.cam, target, { focus: 8, aperture: 0, text: true }); }
 }

@@ -16,7 +16,7 @@ export class Clip {
     this.src = src; this.wanted = false; this.live = false;
     this.movie = new THREE.VideoTexture(v); this.movie.colorSpace = THREE.NoColorSpace; this.movie.generateMipmaps = false; this.movie.minFilter = THREE.LinearFilter; // shaders decode to linear themselves
     // Some phones say a film is playing but hand over empty frames. Only switch from the still once there is a real picture.
-    const seen = () => { if (!hasPicture(v)) return; this.live = true; v.removeEventListener('timeupdate', seen); }; v.addEventListener('timeupdate', seen);
+    const seen = () => { if (!hasPicture(v)) return; this.live = true; v.removeEventListener('timeupdate', seen); }; if (v.requestVideoFrameCallback && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) { v.requestVideoFrameCallback(() => { this.live = true; }); } else v.addEventListener('timeupdate', seen); // peeking at a frame takes 40 ms, so only where it's needed
     this.ready = poster ? new Promise((done) => { this.still = loader.load(poster, done, undefined, done); this.still.colorSpace = THREE.NoColorSpace; this.still.generateMipmaps = false; this.still.minFilter = THREE.LinearFilter; }) : Promise.resolve();
   }
   get texture() { return this.live || !this.still ? this.movie : this.still; }

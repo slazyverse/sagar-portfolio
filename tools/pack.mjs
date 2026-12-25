@@ -1,12 +1,12 @@
-// node tools/pack.mjs <mesh.bin> <name> [triangles]: turns a mesh written by tools/shark.py into public/models/<name>.glb, compressed the way the site's other models are
+// node tools/pack.mjs <mesh.bin> <name> [triangles]: turns a mesh written by tools/giants.py into public/models/<name>.glb, compressed the way the site's other models are
 import fs from 'node:fs';
 import { MeshoptEncoder as E, MeshoptSimplifier as Q } from 'meshoptimizer';
 
 await Promise.all([E.ready, Q.ready]);
 const [file, name, triangles = '44000'] = process.argv.slice(2), b = fs.readFileSync(file), raw = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), [nv, ni] = new Uint32Array(raw, 0, 2); let at = 8;
-const take = (T, n) => { const a = new T(raw, at, n); at += n * 4; return a; }, pos = take(Float32Array, nv * 3), nor = take(Float32Array, nv * 3), col = take(Float32Array, nv * 4), idx = take(Uint32Array, ni), W = 7, extra = new Float32Array(nv * W);
+const take = (T, n) => { const a = new T(raw, at, n); at += n * 4; return a; }, pos = take(Float32Array, nv * 3), nor = take(Float32Array, nv * 3), col = take(Float32Array, nv * 4), idx = take(Uint32Array, ni), W = 7, lock = Uint8Array.from(take(Uint32Array, nv)), extra = new Float32Array(nv * W);
 for (let i = 0; i < nv; i++) { extra.set(nor.subarray(i * 3, i * 3 + 3), i * W); extra.set(col.subarray(i * 4, i * 4 + 4), i * W + 3); }
-const [index] = Q.simplifyWithAttributes(idx, pos, 3, extra, W, [0.3, 0.3, 0.3, 0.6, 0.6, 0.6, 0.3], null, +triangles * 3, 0.01, []), [remap, n] = E.reorderMesh(index, true, true); // reorderMesh rewrites index in place
+const [index] = Q.simplifyWithAttributes(idx, pos, 3, extra, W, [0.3, 0.3, 0.3, 0.6, 0.6, 0.6, 0.3], lock, +triangles * 3, 0.01, []), [remap, n] = E.reorderMesh(index, true, true); // reorderMesh rewrites index in place
 const scale = pos.reduce((m, x) => Math.max(m, Math.abs(x)), 0), P = new Int16Array(n * 4), N = new Int8Array(n * 4), C = new Uint8Array(n * 4);
 for (let i = 0; i < nv; i++) { const k = remap[i]; if (k === 0xffffffff) continue; for (let c = 0; c < 3; c++) { P[k * 4 + c] = Math.round((pos[i * 3 + c] / scale) * 32767); N[k * 4 + c] = Math.round(nor[i * 3 + c] * 127); } for (let c = 0; c < 4; c++) C[k * 4 + c] = Math.round(col[i * 4 + c] * 255); }
 const bytes = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength), views = [[bytes(P), n, 8, 'ATTRIBUTES'], [bytes(N), n, 4, 'ATTRIBUTES'], [bytes(C), n, 4, 'ATTRIBUTES'], [bytes(index), index.length, 4, 'TRIANGLES']]; let offset = 0, plain = 0; const parts = [];

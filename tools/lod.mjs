@@ -27,7 +27,7 @@ function nearFirst(index, pos, eye) {
 }
 
 // eye: where the camera usually is, in the model's own units after its node's scale
-for (const [name, shares, limit, eye] of [['monument', [0.3, 0.13], 0.004, [0, 5, 11]], ['chamber', [0.3, 0.14], 0.004, [0, 0.4, 8]], ['tunnel', [0.4, 0.22], 0.006], ['turtle', [0.3, 0.12], 0.004], ['dolphin', [0.3, 0.12], 0.004], ['shark', [0.3, 0.12], 0.004]]) {
+for (const [name, shares, limit, eye] of [['monument', [0.3, 0.13], 0.004, [0, 5, 11]], ['chamber', [0.3, 0.14], 0.004, [0, 0.4, 8]], ['tunnel', [0.4, 0.22], 0.006], ['turtle', [0.3, 0.12], 0.004], ['dolphin', [0.3, 0.12], 0.004], ...['white', 'tiger', 'mako', 'hammer', 'thresher', 'blacktip', 'whale'].map((n) => [n, [0.35, 0.15], 0.004])]) {
   const m = read(new URL(`${name}.glb`, DIR)), n = m.pos.length / 3, W = 9, extra = new Float32Array(n * W), k = m.col.length / n;
   for (let i = 0; i < n; i++) { extra.set(m.nor.subarray(i * 3, i * 3 + 3), i * W); extra.set(m.col.subarray(i * k, i * k + Math.min(k, 4)), i * W + 3); if (m.uv) extra.set(m.uv.subarray(i * 2, i * 2 + 2), i * W + 7); }
   const parts = [], head = [shares.length]; let line = `${name}: ${m.index.length / 3} triangles`;

@@ -39,7 +39,7 @@ There are no pages. You scroll and you sink. Each part of the portfolio is a pla
 | 1,400–2,200 m | **The ruins** | SLAZYVERSE STUDIO as colossal stone letters on the sea floor. Your pointer is the torch. Wake every letter and see what happens. |
 | 2,200–3,800 m | **The abyss** | A bioluminescent swarm gathers into the S. Plankton drift in pulsing colonies and follow your light. |
 
-You're not alone on the way down. Turtles, dolphins, a manta and small bright shoals wander through the open water, look around and move on. Now and then the light drains away, everything that can swim bolts, even the worms in the ruins pull back into their tubes, and a **great white** comes through on its own. When it has gone, life comes back. They also come when called: type `call the turtle` (or `dolphin`, `manta`, `fish`, `shark`) in *Ask me anything*.
+You're not alone on the way down. Turtles, dolphins, a manta and small bright shoals wander through the open water, look around and move on. And one at a time come the giants. **Six kinds of shark** (great white, tiger, hammerhead, mako, thresher, blacktip): the light drains away, everything that can swim bolts, even the worms in the ruins pull back into their tubes, and life returns only when the shark has gone. Or a **humpback whale**, alone or with her calf, who sings if the sound is on and frightens nobody. The depth gauge names whoever is passing, and they all come when called: type `call the whale` or `call the hammerhead` in *Ask me anything*.
 
 <table>
 <tr>
@@ -48,7 +48,7 @@ You're not alone on the way down. Turtles, dolphins, a manta and small bright sh
 </tr>
 <tr>
 <td><img src="docs/media/04-studio.jpg" alt="The engine room: an S made of beads inside a steel ring machine"><br><sub><b>The engine room.</b> Thousands of beads hold the letter.</sub></td>
-<td><img src="docs/media/05-skills.jpg" alt="Open water: skills drawn as a constellation, with a great white shark swimming past"><br><sub><b>Open water.</b> Skills as constellations.</sub></td>
+<td><img src="docs/media/05-skills.jpg" alt="Open water: skills drawn as a constellation, with a hammerhead shark coming past"><br><sub><b>Open water.</b> Skills as constellations.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/media/06-workshop.jpg" alt="The workshop: an exploded keyboard with the caption 02 FAIL EARLY"><br><sub><b>The workshop.</b> Five layers, five principles.</sub></td>
@@ -117,7 +117,7 @@ src/
   main.js          scroll timeline, input, routing (#/work/<project>), loading
   content.js       every word, project, link and chat answer on the site
   core/            renderer plumbing: lens blur, bloom, composite, fluid, quality, lighter models, text, media
-  objects/         things in the scenes: DNA, cards, keyboard, portrait, sea animals (visitors.js), swarm, school, reef…
+  objects/         things in the scenes: DNA, cards, keyboard, portrait, sea animals (visitors.js, giants.js), swarm, school, reef…
   scenes/          one file per place: hero, intro, work, chamber, skills, showcase, timeline, monument, ending
   ui/              loader, panel, chat, sound
 public/
@@ -125,8 +125,8 @@ public/
   media/           project loops and posters, portraits, the About video (4K + 1080p)
 tools/
   blender/         Python scripts that build and path-trace the models, lightmaps and clips
-  shark.py         sculpts the shark (numpy only); pack.mjs compresses it, lod.mjs makes the lighter versions
-  flows.mjs        82 checks in five parts that run side by side: places, work, play, phone, and what goes wrong in real life
+  giants.py        sculpts the sharks and the whale (numpy only); pack.mjs compresses them, lod.mjs makes the lighter versions
+  flows.mjs        84 checks in five parts that run side by side: places, work, play, phone, and what goes wrong in real life
   tour.mjs         screenshots of every section, plus GPU timing
 docs/media/        images for this README
 ```

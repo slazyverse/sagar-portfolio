@@ -67,6 +67,16 @@ export class Sound {
     const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 900; f.Q.value = 1.2; g.gain.value = 0.5; n.buffer = b; n.connect(f).connect(g).connect(this.out); n.start(t);
   }
 
+  /** A humpback sings: long bending calls, far away, with their echo off the deep. */
+  song() {
+    if (!this.on) return;
+    const c = this.c, t = c.currentTime, out = c.createGain(), lp = c.createBiquadFilter(), echo = c.createDelay(2), back = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 900; out.gain.value = 0.5; echo.delayTime.value = 0.62; back.gain.value = 0.42; lp.connect(out).connect(this.out); lp.connect(echo).connect(back).connect(echo); back.connect(out);
+    for (const [at, from, to, long, v] of [[0.3, 150, 235, 2.4, 0.20], [3.1, 240, 128, 2.8, 0.22], [6.6, 310, 420, 1.3, 0.10], [8.2, 180, 92, 3.4, 0.20]]) for (const [m, k] of [[1, 1], [2.01, 0.28], [3.02, 0.10]]) {
+      const o = c.createOscillator(), g = c.createGain(), vib = c.createOscillator(), depth = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(from * m, t + at); o.frequency.exponentialRampToValueAtTime(to * m, t + at + long); vib.frequency.value = 5.2; depth.gain.value = 3.5 * m; vib.connect(depth).connect(o.frequency); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v * k, t + at + long * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + at + long); o.connect(g).connect(lp); o.start(t + at); vib.start(t + at); o.stop(t + at + long + 0.1); vib.stop(t + at + long + 0.1);
+    }
+    setTimeout(() => out.disconnect(), 18000);
+  }
+
   /** Something big is coming: a low swell you feel more than hear, and the water going still. */
   dread() {
     if (!this.on) return;

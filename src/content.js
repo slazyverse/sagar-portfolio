@@ -118,7 +118,7 @@ export const content = {
   chat: {
     placeholder: 'Ask me anything',
     suggestions: ['Who are you?', 'What have you built?', 'How do I reach you?'],
-    call: { label: 'Call one over', verb: 'Call the', names: ['Turtle', 'Dolphin', 'Manta', 'Fish', 'Shark'] }, // the animals that come when asked
+    call: { label: 'Call one over', verb: 'Call the', names: ['Turtle', 'Dolphin', 'Manta', 'Fish', 'Whale', 'Shark'] }, // the animals that come when asked
     answers: [
       { ask: ['hi', 'hello', 'hey', 'namaste', 'yo'], answer: 'Hi! Ask about my work, my skills, my story, or how to reach me.' },
       { ask: ['who', 'name', 'about', 'yourself', 'introduce'], answer: 'I am Sagar Tailor, a B.Tech CSE student at Lovely Professional University. I work on the layer underneath: backend, systems and AI / ML. My video is the first card in the work section.', go: 'about' },
@@ -130,9 +130,17 @@ export const content = {
       { ask: ['hackathon', 'isro', 'antariksh', 'sih', 'award', 'win', 'won', 'achievement'], answer: 'AdityaNet took my team to the final of ISRO’s Bharatiya Antariksh Hackathon 2026. I also won LPU’s internal hackathon, which nominated me for Smart India Hackathon 2026.', go: 'story' },
       { ask: ['leetcode', 'dsa', 'algorithm', 'algorithms', 'certificate', 'certification'], answer: 'My accepted LeetCode solutions sync to github.com/slazyverse/leetcode. I hold iamneo × LPU certificates in Java, Data Structures & Algorithms, and Object-Oriented Programming.' },
       { ask: ['how', 'site', 'website', 'webgl', 'three', 'slazyverse', 'studio', 'logo', 'created'], answer: 'This site was created by Slazyverse Studio, which is what the S stands for. Everything here is drawn live in your browser. The light in the hall and the tunnel was rendered like a film first, then mixed in real time.' },
-      { ask: ['shark', 'sharks', 'jaws', 'great white'], answer: 'Are you sure? Watch what everyone else does...', summon: 'shark' },
+      { ask: ['great white', 'white shark'], answer: 'A great white. Watch what everyone else does...', summon: 'white' },
+      { ask: ['tiger shark', 'tiger'], answer: 'A tiger shark. Look for the stripes.', summon: 'tiger' },
+      { ask: ['hammerhead', 'hammerhead shark', 'hammer'], answer: 'A hammerhead. It sees all the way round, so it has seen you already.', summon: 'hammer' },
+      { ask: ['mako', 'mako shark'], answer: 'A mako, the fastest shark there is. Do not blink.', summon: 'mako' },
+      { ask: ['thresher', 'thresher shark'], answer: 'A thresher. Half of it is tail.', summon: 'thresher' },
+      { ask: ['blacktip', 'blacktip shark', 'black tip', 'reef shark'], answer: 'A blacktip reef shark, every fin dipped in ink.', summon: 'blacktip' },
+      { ask: ['shark', 'sharks', 'jaws'], answer: 'Are you sure? Watch what everyone else does... There are six kinds: great white, tiger, hammerhead, mako, thresher and blacktip.', summon: 'shark' },
+      { ask: ['baby whale', 'whale calf', 'calf', 'child whale'], answer: 'A young humpback, out exploring.', summon: 'calf' },
+      { ask: ['whale', 'whales', 'humpback'], answer: 'A humpback. Turn the sound on, she sings.', summon: 'whale' },
       { ask: ['fish', 'fishes', 'shoal', 'school of fish'], answer: 'A shoal is on its way. Put your hand in and they part around it.', summon: 'fish' },
-      { ask: ['animal', 'animals', 'creature', 'creatures', 'help', 'command', 'commands', 'call', 'summon'], answer: 'They come when you call: type turtle, dolphin, manta, fish or, if you dare, shark.' },
+      { ask: ['animal', 'animals', 'creature', 'creatures', 'help', 'command', 'commands', 'call', 'summon'], answer: 'They come when you call: type turtle, dolphin, manta, fish, whale or, if you dare, shark.' },
       { ask: ['turtle', 'turtles'], answer: 'One is on its way. Do not chase it, they are shy.', summon: 'turtle' },
       { ask: ['manta', 'mantas', 'ray', 'manta ray'], answer: 'A manta. Slow, huge and calm. Here it comes.', summon: 'manta' },
       { ask: ['dolphin', 'dolphins'], answer: 'Listen... it is quick, so keep your eyes open.', summon: 'dolphin' },
